@@ -35,6 +35,20 @@ fn invalid(input: &[u8]) {
 }
 
 #[test]
+fn accepts_official_jacoco_report_without_resolving_its_dtd() {
+    let report = collect(include_bytes!(
+        "../../../fixtures/jacoco/official-report.xml"
+    ))
+    .expect("official JaCoCo report is valid input");
+    assert!(
+        report
+            .symbols
+            .iter()
+            .any(|symbol| symbol.symbol.id() == "java:com/acme/Fixture#covered()I")
+    );
+}
+
+#[test]
 fn jvm_descriptor_requires_exactly_one_coverage_input() {
     let provider = codegauge_provider_jacoco::JacocoProvider::new();
     let descriptor =
@@ -154,6 +168,7 @@ fn malformed_hostile_encoding_bom_and_limits_follow_the_boundary() {
     for name in ["malformed", "doctype", "entity", "encoding"] {
         invalid(fixture(name));
     }
+    invalid(b"<report>&xxe;</report>");
     let mut bom = vec![0xef, 0xbb, 0xbf];
     bom.extend_from_slice(fixture("valid"));
     assert_eq!(collect(&bom).unwrap().symbols.len(), 10);

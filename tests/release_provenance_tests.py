@@ -46,6 +46,7 @@ ROOT_EXTRA_PATHS = {
     "crates/codegauge-provider-jacoco/Cargo.toml",
     "crates/codegauge-provider-typescript/Cargo.toml",
     "crates/codegauge-cli/Cargo.toml",
+    "npm/codegauge/package-lock.json",
     "README.md",
     "tests/golden/valid-methods.json",
     "tests/golden/typescript-valid.json",
@@ -818,6 +819,11 @@ def main() -> int:
             "path": "/tests/golden/typescript-valid.json",
             "jsonpath": "$.tool.version",
         },
+        {
+            "type": "json",
+            "path": "/npm/codegauge/package-lock.json",
+            "jsonpath": '$.packages[""].optionalDependencies.*',
+        },
         {"type": "generic", "path": "/crates/codegauge-model/tests/contracts.rs"},
         {"type": "generic", "path": "/crates/codegauge-cli/tests/cli.rs"},
     ], "root release files must be root-anchored and owned by the root candidate"
@@ -902,6 +908,11 @@ def main() -> int:
     assert "workflow_call:" in build and "workflow_call:" in publish
     assert "release-preflight:" in build
     assert "scripts/verify_release_provenance.py" in build
+    assert re.search(
+        r"(?m)^\s+- target: aarch64-apple-darwin[^\n]*\n\s+runner: macos-15$",
+        build,
+    ), "the arm64 macOS release target must use the active macos-15 runner"
+    assert "runner: macos-14" not in build, "the retired macOS 14 runner must not remain in release builds"
     assert "verify_release_provenance.py binary" in build
     assert '--mode "${{ matrix.evidence_mode }}"' in build
     assert "gh release upload" in publish and "--clobber" in publish
@@ -996,7 +1007,7 @@ def main() -> int:
             "#!/bin/sh\n"
             "case \"$1\" in\n"
             "  version) printf 'codegauge 0.1.0\\n' ;;\n"
-            "  profiles) printf 'jvm-jacoco-v1\\ntypescript-oxc-istanbul-v1\\n' ;;\n"
+            "  profiles) printf 'jvm-jacoco-v1\\ntypescript-oxc-istanbul-v2\\n' ;;\n"
             "esac\n",
             encoding="utf-8",
         )

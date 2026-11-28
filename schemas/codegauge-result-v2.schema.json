@@ -1,0 +1,407 @@
+{
+  "$defs": {
+    "AnalysisEvidence": {
+      "properties": {
+        "excluded": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "expected": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "measured": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "omissions": {
+          "items": {
+            "$ref": "#/$defs/EvidenceOmission"
+          },
+          "type": "array"
+        },
+        "omitted": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "expected",
+        "measured",
+        "omitted",
+        "excluded",
+        "omissions"
+      ],
+      "type": "object"
+    },
+    "AnalysisStatus": {
+      "enum": [
+        "COMPLETE",
+        "PARTIAL"
+      ],
+      "type": "string"
+    },
+    "AnalysisV2": {
+      "properties": {
+        "evidence": {
+          "$ref": "#/$defs/AnalysisEvidence"
+        },
+        "status": {
+          "$ref": "#/$defs/AnalysisStatus"
+        },
+        "symbols": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "status",
+        "symbols",
+        "evidence"
+      ],
+      "type": "object"
+    },
+    "ComplexityMeasurement": {
+      "properties": {
+        "metric": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "semantics": {
+          "type": "string"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "metric",
+        "semantics",
+        "provider"
+      ],
+      "type": "object"
+    },
+    "CoverageMeasurement": {
+      "properties": {
+        "covered": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "metric": {
+          "type": "string"
+        },
+        "missed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "ratio": {
+          "format": "double",
+          "type": "number"
+        },
+        "semantics": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ratio",
+        "covered",
+        "missed",
+        "metric",
+        "semantics",
+        "provider"
+      ],
+      "type": "object"
+    },
+    "CrapSummary": {
+      "properties": {
+        "max": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mean": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "DerivedMetrics": {
+      "properties": {
+        "crap": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "EvidenceOmission": {
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/EvidenceOmissionReason"
+        },
+        "symbol_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol_id",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "EvidenceOmissionReason": {
+      "enum": [
+        "coverage-file-missing",
+        "no-owned-statements"
+      ],
+      "type": "string"
+    },
+    "InputArtifact": {
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "$ref": "#/$defs/Sha256Digest"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "InputRole": {
+      "enum": [
+        "coverage",
+        "source"
+      ],
+      "type": "string"
+    },
+    "NamedInputArtifact": {
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/InputRole"
+        },
+        "sha256": {
+          "$ref": "#/$defs/Sha256Digest"
+        }
+      },
+      "required": [
+        "role",
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "Provenance": {
+      "properties": {
+        "analysis_timestamp": {
+          "type": "string"
+        },
+        "input": {
+          "$ref": "#/$defs/InputArtifact"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/NamedInputArtifact"
+          },
+          "type": "array"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "semantics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "provider",
+        "semantics",
+        "input",
+        "analysis_timestamp"
+      ],
+      "type": "object"
+    },
+    "ResultSchemaV2Id": {
+      "enum": [
+        "codegauge-result/v2"
+      ],
+      "type": "string"
+    },
+    "Sha256Digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "SummaryV2": {
+      "properties": {
+        "crap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CrapSummary"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "SymbolIdentity": {
+      "properties": {
+        "class_vm": {
+          "type": "string"
+        },
+        "descriptor": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "language",
+        "kind",
+        "class_vm",
+        "name",
+        "descriptor"
+      ],
+      "type": "object"
+    },
+    "SymbolResult": {
+      "properties": {
+        "complexity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComplexityMeasurement"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "coverage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CoverageMeasurement"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metrics": {
+          "$ref": "#/$defs/DerivedMetrics"
+        },
+        "symbol": {
+          "$ref": "#/$defs/SymbolIdentity"
+        }
+      },
+      "required": [
+        "symbol",
+        "metrics"
+      ],
+      "type": "object"
+    },
+    "ToolInfo": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "type": "object"
+    },
+    "TypescriptProfileV2Id": {
+      "enum": [
+        "typescript-oxc-istanbul-v2"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "codegauge-result/v2",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "analysis": {
+      "$ref": "#/$defs/AnalysisV2"
+    },
+    "profile": {
+      "$ref": "#/$defs/TypescriptProfileV2Id"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "schema": {
+      "$ref": "#/$defs/ResultSchemaV2Id"
+    },
+    "summary": {
+      "$ref": "#/$defs/SummaryV2"
+    },
+    "symbols": {
+      "items": {
+        "$ref": "#/$defs/SymbolResult"
+      },
+      "type": "array"
+    },
+    "tool": {
+      "$ref": "#/$defs/ToolInfo"
+    }
+  },
+  "required": [
+    "schema",
+    "tool",
+    "profile",
+    "analysis",
+    "summary",
+    "symbols",
+    "provenance"
+  ],
+  "title": "ResultDocumentV2",
+  "type": "object"
+}

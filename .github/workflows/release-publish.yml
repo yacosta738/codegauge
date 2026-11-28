@@ -251,7 +251,7 @@ jobs:
           test "$(git rev-parse "${RELEASE_TAG}^{commit}")" = "${RELEASE_SHA}"
           SOURCE_REVISION="${RELEASE_SHA}"
           RELEASE_VERSION="${RELEASE_REF#v}"
-          npm --prefix npm/codegauge install --omit=optional --ignore-scripts --no-audit --no-fund --no-package-lock
+          npm --prefix npm/codegauge ci --ignore-scripts --no-audit --no-fund
           npm --prefix npm/codegauge run build
           node npm/codegauge/dist/preflight.js \
             --release-version "${RELEASE_VERSION}" \

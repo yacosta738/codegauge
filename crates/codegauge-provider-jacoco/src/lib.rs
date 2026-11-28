@@ -119,6 +119,9 @@ impl<'a> Parser<'a> {
                 Event::Start(e) => self.element(&e, false)?,
                 Event::Empty(e) => self.element(&e, true)?,
                 Event::End(e) => self.end(&e)?,
+                Event::DocType(doctype)
+                    if doctype.as_ref()
+                        == b"report PUBLIC \"-//JACOCO//DTD Report 1.1//EN\" \"report.dtd\"" => {}
                 Event::DocType(_) | Event::GeneralRef(_) => return Err(bad()),
                 Event::Text(e) => self.text(e.as_ref())?,
                 Event::CData(e) => self.text(e.as_ref())?,
@@ -126,7 +129,7 @@ impl<'a> Parser<'a> {
             }
         }
         if !self.root_seen || !self.stack.is_empty() || self.method.is_some() { return Err(bad()); }
-        Ok(ProviderObservations { symbols: self.symbols, diagnostics: self.diagnostics })
+        Ok(ProviderObservations { symbols: self.symbols, diagnostics: self.diagnostics, evidence: None })
     }
 
     fn text(&self, bytes: &[u8]) -> Result<(), ProviderError> {

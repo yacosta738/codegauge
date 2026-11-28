@@ -3,7 +3,7 @@ use codegauge_model::{
     CoverageMeasurement, CrapSummary, DerivedMetrics, ErrorCode, ErrorDetails, ErrorDocument,
     ErrorSchemaId, InputArtifact, InputRole, JVM_JACOCO_V1, ProfileId, Provenance, ResultDocument,
     ResultSchemaId, Sha256Digest, Summary, SymbolIdentity, SymbolResult,
-    TYPESCRIPT_OXC_ISTANBUL_V1, ToolInfo,
+    TYPESCRIPT_OXC_ISTANBUL_V2, ToolInfo,
 };
 use std::collections::HashSet;
 use std::str::FromStr;
@@ -36,16 +36,21 @@ fn ids_identity_and_measurements_are_stable() {
         serde_json::to_string(&ProfileId::JvmJacocoV1).unwrap(),
         "\"jvm-jacoco-v1\""
     );
-    assert_eq!(TYPESCRIPT_OXC_ISTANBUL_V1, "typescript-oxc-istanbul-v1");
+    assert_eq!(TYPESCRIPT_OXC_ISTANBUL_V2, "typescript-oxc-istanbul-v2");
     assert_eq!(
-        serde_json::to_string(&ProfileId::TypescriptOxcIstanbulV1).unwrap(),
-        "\"typescript-oxc-istanbul-v1\""
+        serde_json::to_string(&ProfileId::TypescriptOxcIstanbulV2).unwrap(),
+        "\"typescript-oxc-istanbul-v2\""
     );
+    assert!(serde_json::from_str::<ProfileId>("\"typescript-oxc-istanbul-v1\"").is_err());
     assert!(serde_json::from_str::<ProfileId>("\"java-jacoco-v1\"").is_err());
     assert!(serde_json::from_str::<ProfileId>("\"kotlin-jacoco-v1\"").is_err());
     assert_eq!(
         serde_json::to_string(&ResultSchemaId::V1).unwrap(),
         "\"codegauge-result/v1\""
+    );
+    assert_eq!(
+        serde_json::to_string(&ResultSchemaId::V2).unwrap(),
+        "\"codegauge-result/v2\""
     );
     assert_eq!(
         serde_json::to_string(&ErrorSchemaId::V1).unwrap(),
@@ -133,12 +138,13 @@ fn result_and_error_dtos_round_trip_without_policy_statuses() {
         analysis: Analysis {
             status: AnalysisStatus::Complete,
             symbols: 1,
+            evidence: None,
         },
         summary: Summary {
-            crap: CrapSummary {
+            crap: Some(CrapSummary {
                 max: Some(7.0),
                 mean: Some(7.0),
-            },
+            }),
         },
         symbols: vec![SymbolResult {
             symbol: SymbolIdentity::java_method("com/acme/Order", "run", "()V"),

@@ -126,7 +126,7 @@ jobs:
             runner: macos-15-intel
             evidence_mode: native
           - target: aarch64-apple-darwin # codegauge-0.1.0-aarch64-apple-darwin.tar.gz
-            runner: macos-14
+            runner: macos-15
             evidence_mode: native
           - target: x86_64-pc-windows-msvc # codegauge-0.1.0-x86_64-pc-windows-msvc.zip
             runner: windows-2025
@@ -277,7 +277,7 @@ jobs:
           RELEASE_VERSION="${RELEASE_REF#v}"
           SOURCE_REVISION="${RELEASE_SHA}"
           export RELEASE_VERSION
-          npm --prefix npm/codegauge install --omit=optional --ignore-scripts --no-audit --no-fund --no-package-lock
+          npm --prefix npm/codegauge ci --ignore-scripts --no-audit --no-fund
           npm --prefix npm/codegauge run build
           node npm/codegauge/dist/preflight.js \
             --release-version "${RELEASE_VERSION}" \

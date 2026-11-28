@@ -1,7 +1,7 @@
 #[rustfmt::skip]
 mod tests {
 use codegauge_application::{AnalysisError,Analyzer,Artifact,ArtifactError,ArtifactReader,CollectionRequest,Diagnostic,DiagnosticCode,FsArtifactReader,InputCardinality,InputRequirement,InputSet,InputSetError,MetricProvider,ProfileDescriptor,ProviderObservations,ProviderRegistry,canonical_error_json,canonical_result_json,format_canonical_number,format_timestamp,normalize_path,profile_id,sha256_hex};
-use codegauge_model::{AnalysisInput,AnalysisStatus,ComplexityMeasurement,CoverageMeasurement,DerivedMetrics,ErrorCode,InputRole,ProfileId,Sha256Digest,SymbolIdentity,SymbolResult,TYPESCRIPT_OXC_ISTANBUL_V1};
+use codegauge_model::{AnalysisInput,AnalysisStatus,ComplexityMeasurement,CoverageMeasurement,DerivedMetrics,ErrorCode,InputRole,ProfileId,Sha256Digest,SymbolIdentity,SymbolResult,TYPESCRIPT_OXC_ISTANBUL_V2};
 use std::{cell::RefCell,path::Path,rc::Rc,time::SystemTime};
 
 #[test] fn reader_hashes_exact_bytes_and_normalizes_only_display_path() {
@@ -14,16 +14,16 @@ use std::{cell::RefCell,path::Path,rc::Rc,time::SystemTime};
  #[test] fn reader_rejects_non_regular_paths(){let error=FsArtifactReader.read(Path::new("../../fixtures")).unwrap_err();assert!(matches!(error,ArtifactError::Unreadable(path) if path=="../../fixtures"));}
 
 #[test] fn analyzer_uses_core_sorts_summarizes_and_sets_status() {
- let r=analyze(ProviderObservations{symbols:vec![sym("java:a",3.0,0.5),sym("java:B",7.0,0.83)],diagnostics:vec![]}).unwrap();
+ let r=analyze(ProviderObservations{symbols:vec![sym("java:a",3.0,0.5),sym("java:B",7.0,0.83)],diagnostics:vec![],evidence:None}).unwrap();
   assert_eq!(r.analysis.status,AnalysisStatus::Complete); assert_eq!(r.symbols.iter().map(|s|s.symbol.id()).collect::<Vec<_>>(),["java:B","java:a"]);
- let(a,b)=(r.symbols[0].metrics.crap.unwrap(),r.symbols[1].metrics.crap.unwrap()); assert_eq!(a,7.240737); assert_eq!(r.summary.crap,codegauge_model::CrapSummary{max:Some(a),mean:Some((a+b)/2.0)});
- let p=analyze(ProviderObservations{symbols:vec![sym("java:a",1.0,1.0)],diagnostics:vec![Diagnostic{code:DiagnosticCode::MissingRequiredCounter,symbol_id:None}]}).unwrap(); assert_eq!(p.analysis.status,AnalysisStatus::Partial); assert!(!canonical_result_json(&p).contains("PASS"));
- let e=analyze(ProviderObservations{symbols:vec![],diagnostics:vec![]}).unwrap_err(); assert_eq!(e.code(),ErrorCode::IncompatibleMeasurements); assert!(e.details().sha256.is_some());
+ let(a,b)=(r.symbols[0].metrics.crap.unwrap(),r.symbols[1].metrics.crap.unwrap()); assert_eq!(a,7.240737); assert_eq!(r.summary.crap,Some(codegauge_model::CrapSummary{max:Some(a),mean:Some((a+b)/2.0)}));
+ let p=analyze(ProviderObservations{symbols:vec![sym("java:a",1.0,1.0)],diagnostics:vec![Diagnostic{code:DiagnosticCode::MissingRequiredCounter,symbol_id:None}],evidence:None}).unwrap(); assert_eq!(p.analysis.status,AnalysisStatus::Partial); assert!(!canonical_result_json(&p).contains("PASS"));
+ let e=analyze(ProviderObservations{symbols:vec![],diagnostics:vec![],evidence:None}).unwrap_err(); assert_eq!(e.code(),ErrorCode::IncompatibleMeasurements); assert!(e.details().sha256.is_some());
 }
 
 #[test] fn timestamp_and_json_are_utc_fixed_order_utf8_and_half_even() {
  assert_eq!(format_timestamp(SystemTime::UNIX_EPOCH),"1970-01-01T00:00:00Z"); for(v,e)in[(0.0000000000005,"0"),(0.0000000000015,"0.000000000002"),(12.340000000000,"12.34"),(-0.0,"0")]{assert_eq!(format_canonical_number(v),e);}
- let mut r=analyze(ProviderObservations{symbols:vec![sym("java:é",1.0,1.0)],diagnostics:vec![]}).unwrap(); r.provenance.analysis_timestamp="1970-01-01T00:00:00Z".into(); r.symbols[0].complexity.as_mut().unwrap().value=0.0000000000015; let j=canonical_result_json(&r);
+ let mut r=analyze(ProviderObservations{symbols:vec![sym("java:é",1.0,1.0)],diagnostics:vec![],evidence:None}).unwrap(); r.provenance.analysis_timestamp="1970-01-01T00:00:00Z".into(); r.symbols[0].complexity.as_mut().unwrap().value=0.0000000000015; let j=canonical_result_json(&r);
  assert!(std::str::from_utf8(j.as_bytes()).is_ok()&&j.ends_with('\n')); assert!(j.starts_with("{\"schema\":\"codegauge-result/v1\",\"tool\":{\"name\":\"codegauge\"")); assert!(j.contains("\"value\":0.000000000002")&&j.contains("analysis_timestamp")); assert!(canonical_error_json(&AnalysisError::unsupported_profile("x").document()).ends_with('\n'));
 }
 
@@ -87,7 +87,7 @@ struct Reader(Artifact); impl ArtifactReader for Reader{fn read(&self,_:&Path)->
   fn artifact(path:&str)->Artifact{Artifact{path:path.into(),bytes:path.as_bytes().to_vec(),sha256:sha256_hex(path.as_bytes())}}
 
   #[test] fn profile_registry_lookup_includes_typescript_oxc_istanbul(){
-    assert_eq!(profile_id(TYPESCRIPT_OXC_ISTANBUL_V1),Some(ProfileId::TypescriptOxcIstanbulV1));
+    assert_eq!(profile_id(TYPESCRIPT_OXC_ISTANBUL_V2),Some(ProfileId::TypescriptOxcIstanbulV2));
   }
 
   struct RecordingReader;
@@ -97,6 +97,6 @@ struct Reader(Artifact); impl ArtifactReader for Reader{fn read(&self,_:&Path)->
  struct RecordingProvider{seen:Rc<RefCell<Vec<(InputRole,String)>>>}
  impl MetricProvider for RecordingProvider{
    fn descriptor(&self)->ProfileDescriptor{ProfileDescriptor{profile:ProfileId::JvmJacocoV1,provider:"recording".into(),semantics:vec!["mock".into()],required_inputs:vec![InputRequirement{role:InputRole::Coverage,cardinality:InputCardinality::ExactlyOne},InputRequirement{role:InputRole::Source,cardinality:InputCardinality::OneOrMore}]}}
-   fn collect(&self,request:CollectionRequest<'_>)->Result<ProviderObservations,codegauge_application::ProviderError>{self.seen.borrow_mut().extend(request.inputs.iter().map(|(role,artifact)|(role,artifact.path.clone())));Ok(ProviderObservations{symbols:vec![sym("java:one",1.0,1.0)],diagnostics:vec![]})}
+   fn collect(&self,request:CollectionRequest<'_>)->Result<ProviderObservations,codegauge_application::ProviderError>{self.seen.borrow_mut().extend(request.inputs.iter().map(|(role,artifact)|(role,artifact.path.clone())));Ok(ProviderObservations{symbols:vec![sym("java:one",1.0,1.0)],diagnostics:vec![],evidence:None})}
  }
 }

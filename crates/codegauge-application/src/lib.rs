@@ -5,14 +5,15 @@
 #[rustfmt::skip]
 mod implementation {
 use codegauge_core::{CrapInput,calculate_crap};
-use codegauge_model::{Analysis,AnalysisInput,AnalysisStatus,CrapSummary,DerivedMetrics,ErrorCode,ErrorDetails,ErrorDocument,ErrorSchemaId,InputArtifact,InputRole,NamedInputArtifact,ProfileId,Provenance,ResultDocument,ResultSchemaId,Sha256Digest,Summary,SymbolResult,ToolInfo,ERROR_SCHEMA_V1,JVM_JACOCO_V1,RESULT_SCHEMA_V1,TYPESCRIPT_OXC_ISTANBUL_V1};
+use codegauge_model::{Analysis,AnalysisEvidence,AnalysisInput,AnalysisStatus,CrapSummary,DerivedMetrics,ErrorCode,ErrorDetails,ErrorDocument,ErrorSchemaId,EvidenceOmission,InputArtifact,InputRole,NamedInputArtifact,ProfileId,Provenance,ResultDocument,ResultSchemaId,Sha256Digest,Summary,SymbolResult,ToolInfo,ERROR_SCHEMA_V1,JVM_JACOCO_V1,RESULT_SCHEMA_V1,RESULT_SCHEMA_V2,TYPESCRIPT_OXC_ISTANBUL_V2};
 use sha2::{Digest,Sha256};
 use std::{collections::{BTreeMap,BTreeSet},fmt,fs::File,io::{self,Read},path::{Path,PathBuf},time::{SystemTime,UNIX_EPOCH}};
 
 pub const TOOL_NAME:&str="codegauge"; pub const TOOL_VERSION:&str=env!("CARGO_PKG_VERSION"); pub const MAX_INPUT_BYTES:usize=64*1024*1024;
 #[derive(Clone,Debug,Eq,PartialEq)] pub enum DiagnosticCode{MissingRequiredCounter,InvalidRequiredCounter,ZeroDenominator}
 #[derive(Clone,Debug,Eq,PartialEq)] pub struct Diagnostic{pub code:DiagnosticCode,pub symbol_id:Option<String>}
-#[derive(Clone,Debug,PartialEq)] pub struct ProviderObservations{pub symbols:Vec<SymbolResult>,pub diagnostics:Vec<Diagnostic>}
+#[derive(Clone,Debug,Eq,PartialEq)] pub struct ProviderEvidence{pub expected:u64,pub omissions:Vec<EvidenceOmission>}
+#[derive(Clone,Debug,PartialEq)] pub struct ProviderObservations{pub symbols:Vec<SymbolResult>,pub diagnostics:Vec<Diagnostic>,pub evidence:Option<ProviderEvidence>}
 #[derive(Clone,Copy,Debug,Eq,PartialEq)] pub enum ProviderError{InvalidInput{message:&'static str}}
 #[derive(Clone,Debug,Eq,PartialEq)] pub struct Artifact{pub path:String,pub bytes:Vec<u8>,pub sha256:Sha256Digest}
 #[derive(Clone,Debug,Eq,PartialEq)] pub enum ArtifactError{InputNotFound(String),TooLarge(String),Unreadable(String)}
@@ -36,7 +37,7 @@ pub struct CollectionRequest<'a>{pub inputs:&'a InputSet} impl<'a> CollectionReq
 impl ProviderRegistry{pub fn new()->Self{Self::default()} pub fn register<P:MetricProvider+'static>(&mut self,p:P){self.providers.push(Box::new(p));}pub fn select(&self,profile:ProfileId)->Option<&dyn MetricProvider>{self.providers.iter().map(|p|p.as_ref()).find(|p|p.descriptor().profile==profile)}}
 #[derive(Clone,Debug,Eq,PartialEq)] pub struct AnalysisError{code:ErrorCode,message:String,details:ErrorDetails}
 impl AnalysisError{fn new(code:ErrorCode,message:impl Into<String>,path:Option<String>,sha256:Option<Sha256Digest>)->Self{Self{code,message:message.into(),details:ErrorDetails{path,sha256}}}pub fn unsupported_profile(p:impl Into<String>)->Self{let p=p.into();Self::new(ErrorCode::UnsupportedProfile,format!("unsupported profile: {p}"),None,None)}fn invalid(a:&Artifact,m:impl Into<String>)->Self{Self::new(ErrorCode::InvalidInput,m,Some(a.path.clone()),Some(a.sha256.clone()))}fn incompatible(a:&Artifact)->Self{Self::new(ErrorCode::IncompatibleMeasurements,"no compatible measurements",Some(a.path.clone()),Some(a.sha256.clone()))}fn not_found(p:String)->Self{Self::new(ErrorCode::InputNotFound,"input not found or unreadable",Some(p),None)}pub fn cli(m:impl Into<String>)->Self{Self::new(ErrorCode::CliError,m,None,None)}pub fn internal(m:impl Into<String>)->Self{Self::new(ErrorCode::InternalError,m,None,None)}pub fn code(&self)->ErrorCode{self.code}pub fn message(&self)->&str{&self.message}pub fn details(&self)->&ErrorDetails{&self.details}pub fn document(&self)->ErrorDocument{ErrorDocument{schema:ErrorSchemaId::V1,tool:ToolInfo{name:TOOL_NAME.into(),version:TOOL_VERSION.into()},code:self.code,message:self.message.clone(),details:self.details.clone()}}}
-  pub fn profile_id(name:&str)->Option<ProfileId>{match name{JVM_JACOCO_V1=>Some(ProfileId::JvmJacocoV1),TYPESCRIPT_OXC_ISTANBUL_V1=>Some(ProfileId::TypescriptOxcIstanbulV1),_=>None}} pub fn exit_code_for_error(c:ErrorCode)->i32{match c{ErrorCode::CliError=>2,ErrorCode::InputNotFound=>3,ErrorCode::UnsupportedProfile|ErrorCode::UnsupportedProvider=>4,ErrorCode::InvalidInput=>5,ErrorCode::IncompatibleMeasurements=>6,ErrorCode::InternalError=>10}}
+  pub fn profile_id(name:&str)->Option<ProfileId>{match name{JVM_JACOCO_V1=>Some(ProfileId::JvmJacocoV1),TYPESCRIPT_OXC_ISTANBUL_V2=>Some(ProfileId::TypescriptOxcIstanbulV2),_=>None}} pub fn exit_code_for_error(c:ErrorCode)->i32{match c{ErrorCode::CliError=>2,ErrorCode::InputNotFound=>3,ErrorCode::UnsupportedProfile|ErrorCode::UnsupportedProvider=>4,ErrorCode::InvalidInput=>5,ErrorCode::IncompatibleMeasurements=>6,ErrorCode::InternalError=>10}}
 pub trait AnalysisInputSource {
     fn into_analysis_inputs(self) -> (Vec<AnalysisInput>, bool);
 }
@@ -176,6 +177,7 @@ impl<R: ArtifactReader> Analyzer<R> {
             ProviderError::InvalidInput { message } => AnalysisError::invalid(primary, message),
         })?;
         let mut diagnostics = observations.diagnostics;
+        let provider_evidence = observations.evidence;
         let mut symbols = Vec::with_capacity(observations.symbols.len());
         for mut symbol in observations.symbols {
             symbol.metrics = DerivedMetrics { crap: None };
@@ -201,20 +203,45 @@ impl<R: ArtifactReader> Analyzer<R> {
             symbol.metrics.crap = Some(score.value());
             symbols.push(symbol);
         }
-        if symbols.is_empty() {
+        let evidence = if let Some(provider_evidence) = provider_evidence {
+            let omitted = u64::try_from(provider_evidence.omissions.len())
+                .map_err(|_| AnalysisError::internal("too many evidence omissions"))?;
+            let measured = u64::try_from(symbols.len())
+                .map_err(|_| AnalysisError::internal("too many measured symbols"))?;
+            let total = measured
+                .checked_add(omitted)
+                .ok_or_else(|| AnalysisError::internal("evidence count overflow"))?;
+            if provider_evidence.expected != total {
+                return Err(AnalysisError::internal("inconsistent TypeScript evidence counts"));
+            }
+            Some(AnalysisEvidence {
+                expected: provider_evidence.expected,
+                measured,
+                omitted,
+                excluded: 0,
+                omissions: provider_evidence.omissions,
+            })
+        } else {
+            None
+        };
+        if symbols.is_empty() && evidence.as_ref().is_none_or(|evidence| evidence.expected == 0) {
             return Err(AnalysisError::incompatible(primary));
         }
         symbols.sort_by(|a, b| a.symbol.id().as_bytes().cmp(b.symbol.id().as_bytes()));
         let scores: Vec<f64> = symbols.iter().filter_map(|symbol| symbol.metrics.crap).collect();
-        let max = scores
-            .iter()
-            .copied()
-            .reduce(f64::max)
-            .ok_or_else(|| AnalysisError::incompatible(primary))?;
-        let mean = scores.iter().sum::<f64>() / scores.len() as f64;
-        if !mean.is_finite() {
-            return Err(AnalysisError::internal("non-finite summary"));
-        }
+        let crap = if scores.is_empty() {
+            None
+        } else {
+            let max = scores.iter().copied().reduce(f64::max).expect("non-empty scores");
+            let mean = scores.iter().sum::<f64>() / scores.len() as f64;
+            if !mean.is_finite() {
+                return Err(AnalysisError::internal("non-finite summary"));
+            }
+            Some(CrapSummary {
+                max: Some(max),
+                mean: Some(mean),
+            })
+        };
         let role_inputs = if legacy_provenance {
             Vec::new()
         } else {
@@ -227,27 +254,31 @@ impl<R: ArtifactReader> Analyzer<R> {
                 })
                 .collect()
         };
+        let is_partial = !diagnostics.is_empty()
+            || evidence
+                .as_ref()
+                .is_some_and(|evidence| evidence.omitted > 0);
         let result = ResultDocument {
-            schema: ResultSchemaId::V1,
+            schema: if profile == ProfileId::TypescriptOxcIstanbulV2 {
+                ResultSchemaId::V2
+            } else {
+                ResultSchemaId::V1
+            },
             tool: ToolInfo {
                 name: TOOL_NAME.into(),
                 version: TOOL_VERSION.into(),
             },
             profile,
             analysis: Analysis {
-                status: if diagnostics.is_empty() {
-                    AnalysisStatus::Complete
-                } else {
+                status: if is_partial {
                     AnalysisStatus::Partial
+                } else {
+                    AnalysisStatus::Complete
                 },
                 symbols: symbols.len() as u64,
+                evidence,
             },
-            summary: Summary {
-                crap: CrapSummary {
-                    max: Some(max),
-                    mean: Some(mean),
-                },
-            },
+            summary: Summary { crap },
             symbols,
             provenance: Provenance {
                 provider: descriptor.provider,
@@ -334,8 +365,31 @@ if s.contains('.') {while s.ends_with('0'){s.pop();}if s.ends_with('.'){s.pop();
 if s=="-0"{return "0".into();}}
 s}
 fn quote(s:&str,o:&mut String){o.push_str(&serde_json::to_string(s).unwrap());}fn num(v:f64,o:&mut String){o.push_str(&format_canonical_number(v));}fn opt(k:&str,v:Option<f64>,o:&mut String){if let Some(v)=v{o.push_str(k);num(v,o);}}
-  pub fn canonical_result_json(d:&ResultDocument)->String{let mut o=String::from("{\"schema\":");quote(RESULT_SCHEMA_V1,&mut o);o.push_str(",\"tool\":{\"name\":");quote(&d.tool.name,&mut o);o.push_str(",\"version\":");quote(&d.tool.version,&mut o);o.push_str("},\"profile\":");quote(d.profile.as_str(),&mut o);o.push_str(",\"analysis\":{\"status\":");quote(if d.analysis.status==AnalysisStatus::Complete{"COMPLETE"}else{"PARTIAL"},&mut o);o.push_str(",\"symbols\":");o.push_str(&d.analysis.symbols.to_string());o.push_str("},\"summary\":{\"crap\":{");opt("\"max\":",d.summary.crap.max,&mut o);if d.summary.crap.mean.is_some(){if d.summary.crap.max.is_some(){o.push(',');}opt("\"mean\":",d.summary.crap.mean,&mut o);}o.push_str("}},\"symbols\":[");for(i,s)in d.symbols.iter().enumerate(){if i>0{o.push(',');}o.push_str("{\"symbol\":{");symbol_json(&s.symbol,&mut o);if let Some(c)=&s.complexity{o.push_str(",\"complexity\":{\"value\":");num(c.value,&mut o);o.push_str(",\"metric\":");quote(&c.metric,&mut o);o.push_str(",\"semantics\":");quote(&c.semantics,&mut o);o.push_str(",\"provider\":");quote(&c.provider,&mut o);o.push('}');}
- if let Some(c)=&s.coverage{o.push_str(",\"coverage\":{\"ratio\":");num(c.ratio,&mut o);o.push_str(",\"covered\":");o.push_str(&c.covered.to_string());o.push_str(",\"missed\":");o.push_str(&c.missed.to_string());o.push_str(",\"metric\":");quote(&c.metric,&mut o);o.push_str(",\"semantics\":");quote(&c.semantics,&mut o);o.push_str(",\"provider\":");quote(&c.provider,&mut o);o.push('}');}o.push_str(",\"metrics\":{");opt("\"crap\":",s.metrics.crap,&mut o);o.push_str("}}");}o.push_str("],\"provenance\":{\"provider\":");quote(&d.provenance.provider,&mut o);o.push_str(",\"semantics\":[");for(i,s)in d.provenance.semantics.iter().enumerate(){if i>0{o.push(',');}quote(s,&mut o);}o.push_str("],\"input\":{\"path\":");quote(&d.provenance.input.path,&mut o);o.push_str(",\"sha256\":");quote(d.provenance.input.sha256.as_str(),&mut o);if d.provenance.inputs.is_empty(){o.push_str("},\"analysis_timestamp\":");}else{o.push_str("},\"inputs\":[");for(i,input)in d.provenance.inputs.iter().enumerate(){if i>0{o.push(',');}o.push_str("{\"role\":");quote(input.role.as_str(),&mut o);o.push_str(",\"path\":");quote(&input.path,&mut o);o.push_str(",\"sha256\":");quote(input.sha256.as_str(),&mut o);o.push('}');}o.push_str("],\"analysis_timestamp\":");}quote(&d.provenance.analysis_timestamp,&mut o);o.push_str("}}\n");o}
+fn write_analysis_evidence(evidence:&AnalysisEvidence,o:&mut String){
+ o.push_str(",\"evidence\":{\"expected\":");o.push_str(&evidence.expected.to_string());
+ o.push_str(",\"measured\":");o.push_str(&evidence.measured.to_string());
+ o.push_str(",\"omitted\":");o.push_str(&evidence.omitted.to_string());
+ o.push_str(",\"excluded\":");o.push_str(&evidence.excluded.to_string());
+ o.push_str(",\"omissions\":[");
+ let mut omissions=evidence.omissions.iter().collect::<Vec<_>>();
+ omissions.sort_by(|left,right|left.symbol_id.as_bytes().cmp(right.symbol_id.as_bytes()));
+ for(index,omission)in omissions.iter().enumerate(){if index>0{o.push(',');}o.push_str("{\"symbol_id\":");quote(&omission.symbol_id,o);o.push_str(",\"reason\":");o.push_str(&serde_json::to_string(&omission.reason).unwrap());o.push('}');}
+ o.push_str("]}");
+}
+fn write_summary(summary:&Summary,o:&mut String){
+ o.push_str(",\"summary\":{");
+ if let Some(crap)=&summary.crap{o.push_str("\"crap\":{");opt("\"max\":",crap.max,o);if crap.mean.is_some(){if crap.max.is_some(){o.push(',');}opt("\"mean\":",crap.mean,o);}o.push('}');}
+ o.push('}');
+}
+pub fn canonical_result_json(d:&ResultDocument)->String{
+ let mut o=String::from("{\"schema\":");quote(if d.schema==ResultSchemaId::V1{RESULT_SCHEMA_V1}else{RESULT_SCHEMA_V2},&mut o);
+ o.push_str(",\"tool\":{\"name\":");quote(&d.tool.name,&mut o);o.push_str(",\"version\":");quote(&d.tool.version,&mut o);o.push_str("},\"profile\":");quote(d.profile.as_str(),&mut o);
+ o.push_str(",\"analysis\":{\"status\":");quote(if d.analysis.status==AnalysisStatus::Complete{"COMPLETE"}else{"PARTIAL"},&mut o);o.push_str(",\"symbols\":");o.push_str(&d.analysis.symbols.to_string());
+ if let Some(evidence)=&d.analysis.evidence{write_analysis_evidence(evidence,&mut o);}o.push('}');write_summary(&d.summary,&mut o);o.push_str(",\"symbols\":[");
+ for(i,s)in d.symbols.iter().enumerate(){if i>0{o.push(',');}o.push_str("{\"symbol\":{");symbol_json(&s.symbol,&mut o);if let Some(c)=&s.complexity{o.push_str(",\"complexity\":{\"value\":");num(c.value,&mut o);o.push_str(",\"metric\":");quote(&c.metric,&mut o);o.push_str(",\"semantics\":");quote(&c.semantics,&mut o);o.push_str(",\"provider\":");quote(&c.provider,&mut o);o.push('}');}
+ if let Some(c)=&s.coverage{o.push_str(",\"coverage\":{\"ratio\":");num(c.ratio,&mut o);o.push_str(",\"covered\":");o.push_str(&c.covered.to_string());o.push_str(",\"missed\":");o.push_str(&c.missed.to_string());o.push_str(",\"metric\":");quote(&c.metric,&mut o);o.push_str(",\"semantics\":");quote(&c.semantics,&mut o);o.push_str(",\"provider\":");quote(&c.provider,&mut o);o.push('}');}o.push_str(",\"metrics\":{");opt("\"crap\":",s.metrics.crap,&mut o);o.push_str("}}");}
+ o.push_str("],\"provenance\":{\"provider\":");quote(&d.provenance.provider,&mut o);o.push_str(",\"semantics\":[");for(i,s)in d.provenance.semantics.iter().enumerate(){if i>0{o.push(',');}quote(s,&mut o);}o.push_str("],\"input\":{\"path\":");quote(&d.provenance.input.path,&mut o);o.push_str(",\"sha256\":");quote(d.provenance.input.sha256.as_str(),&mut o);if d.provenance.inputs.is_empty(){o.push_str("},\"analysis_timestamp\":");}else{o.push_str("},\"inputs\":[");for(i,input)in d.provenance.inputs.iter().enumerate(){if i>0{o.push(',');}o.push_str("{\"role\":");quote(input.role.as_str(),&mut o);o.push_str(",\"path\":");quote(&input.path,&mut o);o.push_str(",\"sha256\":");quote(input.sha256.as_str(),&mut o);o.push('}');}o.push_str("],\"analysis_timestamp\":");}quote(&d.provenance.analysis_timestamp,&mut o);o.push_str("}}\n");o
+}
 fn symbol_json(s:&codegauge_model::SymbolIdentity,o:&mut String){o.push_str("\"id\":");quote(s.id(),o);o.push_str(",\"language\":");quote(s.language(),o);o.push_str(",\"kind\":");quote(s.kind(),o);o.push_str(",\"class_vm\":");quote(s.class_vm(),o);o.push_str(",\"name\":");quote(s.name(),o);o.push_str(",\"descriptor\":");quote(s.descriptor(),o);o.push('}');}
 pub fn canonical_error_json(d:&ErrorDocument)->String{let mut o=String::from("{\"schema\":");quote(ERROR_SCHEMA_V1,&mut o);o.push_str(",\"tool\":{\"name\":");quote(&d.tool.name,&mut o);o.push_str(",\"version\":");quote(&d.tool.version,&mut o);o.push_str("},\"code\":");o.push_str(&serde_json::to_string(&d.code).unwrap());o.push_str(",\"message\":");quote(&d.message,&mut o);o.push_str(",\"details\":{");if let Some(v)=&d.details.path{o.push_str("\"path\":");quote(v,&mut o);}
  if let Some(v)=&d.details.sha256{if d.details.path.is_some(){o.push(',');}o.push_str("\"sha256\":");quote(v.as_str(),&mut o);}o.push_str("}}\n");o}

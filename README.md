@@ -9,7 +9,7 @@ a quality verdict.
 - CodeGauge is independent from `agent-harness`; the harness is a future consumer, not a dependency.
 - The `jvm-jacoco-v1` provider reads an existing JaCoCo XML artifact. It does not run Maven, Gradle, tests,
   or JaCoCo, install dependencies, access the network, call an LLM, or mutate source.
-- The `typescript-oxc-istanbul-v1` provider reads an Istanbul-compatible JSON artifact plus explicit TypeScript or
+- The `typescript-oxc-istanbul-v2` provider reads an Istanbul-compatible JSON artifact plus explicit TypeScript or
   TSX source artifacts. Oxc parses source locally; raw V8 coverage is rejected and Vitest must use its Istanbul
   coverage provider.
 - It does not auto-detect projects, read project configuration, generate reports, apply thresholds, or
@@ -37,12 +37,12 @@ The public interface is JSON-only for analysis and requires the exact profile, i
 
 ```text
 codegauge analyze --profile jvm-jacoco-v1 --input coverage=PATH --format json
-codegauge analyze --profile typescript-oxc-istanbul-v1 --input coverage=PATH --input source=PATH --format json
+codegauge analyze --profile typescript-oxc-istanbul-v2 --input coverage=PATH --input source=PATH --format json
 codegauge profiles
 codegauge version
 ```
 
-`profiles` prints exactly `jvm-jacoco-v1` followed by `typescript-oxc-istanbul-v1`. `version` prints exactly
+`profiles` prints exactly `jvm-jacoco-v1` followed by `typescript-oxc-istanbul-v2`. `version` prints exactly
 `codegauge 0.3.0` <!-- x-release-please-version -->.
 `analyze` writes exactly one result or structured error JSON document to stdout; human diagnostics go
 to stderr. The only accepted format is `json`. Repeat `--input ROLE=PATH` for source files; roles and cardinality are
@@ -50,9 +50,10 @@ declared by each profile, so missing, duplicate, unknown, or uncorrelatable inpu
 
 ### Status and exits
 
-`COMPLETE` means every reported method with required compatible evidence was measured. `PARTIAL`
-means compatible symbols were measured while some evidence was omitted. `INCOMPATIBLE_MEASUREMENTS`
-is a structured error when zero compatible symbols remain. CodeGauge has no PASS/FAIL or threshold.
+`COMPLETE` means the analysis found no diagnostics or known omissions. `PARTIAL` means some evidence
+was omitted, including when TypeScript v2 has expected callables but no measured callables.
+`INCOMPATIBLE_MEASUREMENTS` is a structured error when the expected callable universe is empty or
+when no compatible JaCoCo measurements remain. CodeGauge has no PASS/FAIL or threshold.
 
 | Exit | Meaning |
 |---:|---|
@@ -70,14 +71,18 @@ The public exit mapping is exactly `0/2/3/4/5/6/10`.
 
 ## Result and error contract
 
-The checked-in JSON schemas are `schemas/codegauge-result-v1.schema.json` and
-`schemas/codegauge-error-v1.schema.json`, with IDs `codegauge-result/v1` and `codegauge-error/v1`.
+The checked-in JSON schemas are `schemas/codegauge-result-v1.schema.json`,
+`schemas/codegauge-result-v2.schema.json`, and `schemas/codegauge-error-v1.schema.json`, with IDs
+`codegauge-result/v1`, `codegauge-result/v2`, and `codegauge-error/v1`. JaCoCo keeps result v1;
+TypeScript v2 uses result v2.
 Results contain `schema`, `tool`, `profile`, `analysis`, `summary`, `symbols`, and `provenance`.
+TypeScript v2 adds typed `analysis.evidence` fields `expected`, `measured`, `omitted`, `excluded`,
+and `omissions`; each omission contains a `symbol_id` and a machine-readable `reason`.
 Errors contain `schema`, `tool`, `code`, `message`, and `details`; parseable-input errors include the
 display path and exact artifact digest in `details`.
 
-The tool/profile/schema versions are independent. Both profiles declare `crap-original-v1`; a
-semantic provider change requires a new profile, not a silent change to v1.
+The tool/profile/schema versions are independent. Both profiles declare `crap-original-v1`; the
+TypeScript v1 profile is unsupported, and JaCoCo continues to use result v1.
 
 ### JaCoCo method semantics
 
@@ -98,7 +103,7 @@ complexity from instructions, lines, or branches. Configure Kover with `useJacoc
 
 ### TypeScript Oxc/Istanbul semantics
 
-- `typescript-oxc-istanbul-v1` requires exactly one `coverage` input and one or more `source` inputs. Paths are
+- `typescript-oxc-istanbul-v2` requires exactly one `coverage` input and one or more `source` inputs. Paths are
   explicit, normalized to `/`, and joined one-to-one; no project manifest, realpath, prefix inference, or language
   autodetection is used.
 - Oxc discovers functions, arrows, class/object methods, constructors, getters, and setters. Callable identities are
@@ -107,7 +112,13 @@ complexity from instructions, lines, or branches. Configure Kover with `useJacoc
   non-default `case`, `catch`, `&&`, and `||`. Nested callable bodies are excluded from parent complexity.
 - Istanbul statement locations and `s` counts are authoritative. Function and branch hit maps are ignored; raw V8,
   malformed locations, duplicate spans, unmatched paths, and ambiguous ownership are invalid input. Coverage is
-  covered owned statements divided by owned statements. Zero-owned callables are omitted.
+  covered owned statements divided by owned statements. Every callable in declared source files is expected:
+  a missing coverage file omits each callable with `coverage-file-missing`, and a callable with no owned statements
+  is omitted with `no-owned-statements`. Coverage files without matching sources remain invalid. `excluded` is zero
+  because this profile has no explicit exclusion policy. Omission entries and symbols are sorted by symbol ID.
+- TypeScript v2 returns `PARTIAL` with exit `6` when omissions leave zero measured callables, and omits
+  `summary.crap` when no CRAP values exist. An empty callable universe remains `INCOMPATIBLE_MEASUREMENTS`.
+- The checked-in authentic Vitest Istanbul sample is documented in `fixtures/typescript/vitest/README.md`.
 - `.tsx` source is supported by the pinned Oxc parser. The source and Istanbul path must still match exactly after
   slash normalization.
 
@@ -126,9 +137,12 @@ newline-terminated.
 ## Security limits
 
 Inputs are read-only UTF-8 XML or JSON/source bytes. The parser limits are 64 MiB, depth 128,
-100,000 classes and methods, 16 counters per method, and 1,000,000,000 per required count. DTD/DOCTYPE,
-entities, external resolution, unsupported encodings, raw V8, network access,
-commands, installation, source mutation, and plugins are rejected or absent.
+100,000 classes and methods, 16 counters per method, and 1,000,000,000 per required count. JaCoCo
+accepts only `<!DOCTYPE report PUBLIC "-//JACOCO//DTD Report 1.1//EN" "report.dtd">` as inert data;
+the DTD is never loaded or resolved. Other DOCTYPE declarations and non-predefined entity references
+are rejected; predefined XML escapes in attributes remain supported. External entity resolution,
+unsupported encodings, raw V8, network access, commands, installation, source mutation, and plugins
+are rejected or absent.
 
 ## References and future integration
 
