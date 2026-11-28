@@ -209,6 +209,21 @@ fn parses_istanbul_statement_counts_without_using_function_or_branch_hits() {
 }
 
 #[test]
+fn rejects_duplicate_istanbul_statement_count_keys() {
+    let input = br#"{"path":"src/a.ts","statementMap":{"0":{"start":{"line":1,"column":0},"end":{"line":1,"column":1}}},"s":{"0":0,"0":1}}"#;
+    assert!(parse_coverage(input).is_err());
+}
+
+#[test]
+fn rejects_duplicate_keys_in_ignored_istanbul_objects() {
+    let input = br#"{"path":"src/a.ts","statementMap":{"0":{"start":{"line":1,"column":0},"end":{"line":1,"column":1}}},"fnMap":{"0":{"name":"first","name":"second"}},"s":{"0":1}}"#;
+    assert!(matches!(
+        parse_coverage(input),
+        Err(IstanbulError::InvalidJson(_))
+    ));
+}
+
+#[test]
 fn rejects_raw_v8_and_malformed_istanbul_coverage() {
     let raw_v8 = br#"{
         "scriptId": "1",
@@ -324,12 +339,14 @@ fn correlates_istanbul_utf16_columns_to_oxc_utf8_byte_spans() {
 
     let observations = correlate_file(&coverage, r"src\sample.ts", &parsed)
         .expect("Istanbul location should correlate");
-    assert_eq!(observations.len(), 1);
+    assert_eq!(observations.len(), 2);
     assert_eq!(observations[0].statements[0].span.start as usize, start);
     assert_eq!(observations[0].statements[0].span.end as usize, end);
     assert_eq!(observations[0].covered_statements(), 1);
     assert_eq!(observations[0].total_statements(), 1);
     assert_eq!(observations[0].callable.name, "read");
+    assert_eq!(observations[1].callable.name, "unused");
+    assert!(observations[1].statements.is_empty());
 }
 
 #[test]

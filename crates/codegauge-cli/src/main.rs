@@ -6,7 +6,7 @@ use codegauge_application::{
     canonical_error_json, canonical_result_json, exit_code_for_error, profile_id,
 };
 use codegauge_model::{
-    AnalysisInput, AnalysisStatus, InputRole, JVM_JACOCO_V1, TYPESCRIPT_OXC_ISTANBUL_V1,
+    AnalysisInput, AnalysisStatus, InputRole, JVM_JACOCO_V1, TYPESCRIPT_OXC_ISTANBUL_V2,
 };
 use codegauge_provider_jacoco::JacocoProvider;
 use codegauge_provider_typescript::TypescriptProvider;
@@ -45,7 +45,7 @@ fn run() -> i32 {
     };
     match cli.command {
         Some(Command::Profiles) => {
-            println!("{JVM_JACOCO_V1}\n{TYPESCRIPT_OXC_ISTANBUL_V1}");
+            println!("{JVM_JACOCO_V1}\n{TYPESCRIPT_OXC_ISTANBUL_V2}");
             0
         }
         Some(Command::Version) => {

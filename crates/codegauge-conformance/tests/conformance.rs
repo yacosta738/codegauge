@@ -7,7 +7,7 @@ use codegauge_application::{
 use codegauge_core::{CrapInput, calculate_crap};
 use codegauge_model::{
     AnalysisInput, AnalysisStatus, ErrorCode, ErrorDocument, InputRole, ProfileId, ResultDocument,
-    SymbolResult,
+    ResultDocumentV2, SymbolResult,
 };
 use codegauge_provider_jacoco::{DiagnosticCode, JacocoProvider, ProviderObservations, collect};
 use codegauge_provider_typescript::TypescriptProvider;
@@ -229,21 +229,30 @@ fn native_kover_without_complexity_is_incompatible() {
 
 #[test]
 fn schemas_equal_authoritative_dtos_and_contract_documents_parse() {
-    let checked_result: Value = serde_json::from_str(include_str!(
+    let checked_result_v1: Value = serde_json::from_str(include_str!(
         "../../../schemas/codegauge-result-v1.schema.json"
+    ))
+    .unwrap();
+    let checked_result_v2: Value = serde_json::from_str(include_str!(
+        "../../../schemas/codegauge-result-v2.schema.json"
     ))
     .unwrap();
     let checked_error: Value = serde_json::from_str(include_str!(
         "../../../schemas/codegauge-error-v1.schema.json"
     ))
     .unwrap();
-    let mut generated_result = serde_json::to_value(schema_for!(ResultDocument)).unwrap();
+    let mut generated_result_v2 = serde_json::to_value(schema_for!(ResultDocumentV2)).unwrap();
     let mut generated_error = serde_json::to_value(schema_for!(ErrorDocument)).unwrap();
-    generated_result["$id"] = checked_result["$id"].clone();
+    generated_result_v2["$id"] = checked_result_v2["$id"].clone();
     generated_error["$id"] = checked_error["$id"].clone();
-    assert_eq!(checked_result["$id"], "codegauge-result/v1");
+    assert_eq!(checked_result_v1["$id"], "codegauge-result/v1");
+    assert_eq!(checked_result_v2["$id"], "codegauge-result/v2");
     assert_eq!(checked_error["$id"], "codegauge-error/v1");
-    assert_eq!(checked_result, generated_result);
+    assert_eq!(
+        checked_result_v1["$defs"]["ProfileId"]["enum"],
+        serde_json::json!(["jvm-jacoco-v1"])
+    );
+    assert_eq!(checked_result_v2, generated_result_v2);
     assert_eq!(checked_error, generated_error);
 
     let (result, _) = valid_result();
@@ -299,11 +308,11 @@ fn golden_order_summary_digest_and_numbers_are_stable_except_timestamp() {
         .map(|symbol| symbol.metrics.crap.unwrap())
         .collect::<Vec<_>>();
     assert_eq!(
-        result.summary.crap.max,
+        result.summary.crap.as_ref().unwrap().max,
         scores.iter().copied().reduce(f64::max)
     );
     assert_eq!(
-        result.summary.crap.mean,
+        result.summary.crap.as_ref().unwrap().mean,
         Some(scores.iter().sum::<f64>() / scores.len() as f64)
     );
     for (value, expected) in [
@@ -395,10 +404,19 @@ fn typescript_vector_emits_role_provenance_and_stable_golden() {
         },
     ];
     let (result, diagnostics) = typescript_analyzer()
-        .analyze_with_diagnostics(ProfileId::TypescriptOxcIstanbulV1, &inputs)
+        .analyze_with_diagnostics(ProfileId::TypescriptOxcIstanbulV2, &inputs)
         .unwrap();
     assert!(diagnostics.is_empty());
-    assert_eq!(result.profile, ProfileId::TypescriptOxcIstanbulV1);
+    assert_eq!(result.schema, codegauge_model::ResultSchemaId::V2);
+    assert_eq!(result.profile, ProfileId::TypescriptOxcIstanbulV2);
+    let evidence = result.analysis.evidence.as_ref().unwrap();
+    assert_eq!(evidence.measured, result.symbols.len() as u64);
+    assert_eq!(evidence.omitted, evidence.omissions.len() as u64);
+    assert_eq!(
+        evidence.expected,
+        evidence.measured + evidence.omitted + evidence.excluded
+    );
+    assert_eq!(evidence.excluded, 0);
     assert_eq!(result.provenance.provider, "typescript-oxc-istanbul");
     assert_eq!(result.provenance.inputs.len(), 2);
     assert_eq!(result.provenance.inputs[0].role, InputRole::Coverage);
@@ -426,7 +444,7 @@ fn typescript_hostile_coverage_vectors_reject_without_fallback() {
     ] {
         let error = typescript_analyzer()
             .analyze(
-                ProfileId::TypescriptOxcIstanbulV1,
+                ProfileId::TypescriptOxcIstanbulV2,
                 &[
                     AnalysisInput {
                         role: InputRole::Coverage,
@@ -448,7 +466,7 @@ fn typescript_hostile_coverage_vectors_reject_without_fallback() {
 fn typescript_reordered_inputs_are_timestamp_masked_identical() {
     let first = typescript_analyzer()
         .analyze(
-            ProfileId::TypescriptOxcIstanbulV1,
+            ProfileId::TypescriptOxcIstanbulV2,
             &[
                 AnalysisInput {
                     role: InputRole::Coverage,
@@ -463,7 +481,7 @@ fn typescript_reordered_inputs_are_timestamp_masked_identical() {
         .unwrap();
     let second = typescript_analyzer()
         .analyze(
-            ProfileId::TypescriptOxcIstanbulV1,
+            ProfileId::TypescriptOxcIstanbulV2,
             &[
                 AnalysisInput {
                     role: InputRole::Source,
@@ -487,7 +505,7 @@ fn typescript_reordered_inputs_are_timestamp_masked_identical() {
 fn typescript_tsx_scope_is_supported_by_the_pinned_oxc_parser() {
     let result = typescript_analyzer()
         .analyze(
-            ProfileId::TypescriptOxcIstanbulV1,
+            ProfileId::TypescriptOxcIstanbulV2,
             &[
                 AnalysisInput {
                     role: InputRole::Coverage,

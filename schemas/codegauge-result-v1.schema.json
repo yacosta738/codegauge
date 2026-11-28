@@ -64,7 +64,7 @@
       "type": "object"
     },
     "ProfileId": {
-      "enum": ["jvm-jacoco-v1", "typescript-oxc-istanbul-v1"],
+      "enum": ["jvm-jacoco-v1"],
       "type": "string"
     },
     "Provenance": {

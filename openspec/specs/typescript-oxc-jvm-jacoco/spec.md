@@ -8,7 +8,7 @@ Define collection and two profiles without changing CRAP policy.
 
 ### Requirement: Typed collection
 
-The model MUST expose `InputRole`, `AnalysisInput { role, path }`, and `CollectionRequest`. In v1, the supported roles are only `coverage` and `source`; paths are explicit and read-only. The role/cardinality collection container is extensible for future inputs. `class-files`, `complexity`, `execution-data`, and `metadata` are future candidates only and are not current v1 roles or requirements.
+El modelo MUST exponer `InputRole`, `AnalysisInput { role, path }` y `CollectionRequest`. Los roles admitidos son solo `coverage` y `source`; las rutas son explícitas y de solo lectura. El contenedor de colección por rol y cardinalidad es extensible. `class-files`, `complexity`, `execution-data` y `metadata` son candidatos futuros; no son roles ni requisitos actuales.
 
 #### Scenario: Provider receives declared inputs
 
@@ -48,7 +48,7 @@ Documentation MUST state native Kover is not a CRAP profile because it lacks `CO
 
 ### Requirement: Oxc complexity
 
-`typescript-oxc-istanbul-v1` MUST require `source`/`coverage` and discover functions, arrows, methods, constructors, getters, and setters with paths/spans. McCabe classic v1 is base 1 plus each `if`, ternary, loop (`for`, `for-in`, `for-of`, `while`, `do`), non-default `case`, `catch`, and `&&`/`||`. `switch`, `else`, `default`, `??`, returns, and TS annotations/types/interfaces/generics/assertions add none. Nested bodies MUST be excluded from parents.
+`typescript-oxc-istanbul-v2` MUST ser el único perfil TypeScript admitido; `typescript-oxc-istanbul-v1` MUST ser no soportado. El perfil v2 MUST requerir `source`/`coverage` y descubrir funciones, flechas, métodos, constructores, getters y setters con rutas y spans. McCabe classic v1 empieza en 1 y suma cada `if`, ternario, bucle (`for`, `for-in`, `for-of`, `while`, `do`), `case` no predeterminado, `catch` y `&&`/`||`. `switch`, `else`, `default`, `??`, retornos y anotaciones/tipos/interfaces/genéricos/aserciones de TypeScript no suman. Los cuerpos anidados MUST excluirse de sus padres.
 
 #### Scenario: AST rules are observable
 
@@ -58,13 +58,28 @@ Documentation MUST state native Kover is not a CRAP profile because it lacks `CO
 
 ### Requirement: Istanbul correlation
 
-The provider MUST accept Istanbul-compatible JSON only, including Vitest Istanbul output; raw V8 MUST be rejected. It requires path keys and statement maps/counts, ignores `f`, `b`, and function/branch hits, and assigns each statement to the deepest callable. Coverage is owned statements with count `> 0` divided by owned statements. Path/span correlation MUST be unambiguous; malformed/unmatched artifacts MUST fail.
+El provider MUST aceptar solo JSON compatible con Istanbul, incluido Vitest Istanbul; raw V8 MUST rechazarse. Requiere claves de ruta y mapas/recuentos de sentencias, ignora `f`, `b` y los aciertos de funciones/ramas, y asigna cada sentencia al callable más profundo. La cobertura es el número de sentencias propias con recuento `> 0` dividido por el total de sentencias propias. La correlación de ruta/span MUST ser inequívoca; artefactos malformados y archivos de cobertura sin fuente correspondiente MUST fallar.
+
+Cada callable de todas las fuentes `source` declaradas MUST formar parte del universo esperado. Un archivo Istanbul ausente MUST generar una omisión por callable con razón `coverage-file-missing`; un callable sin sentencias propias MUST generar una omisión con razón `no-owned-statements`. Los resultados TypeScript v2 MUST usar `codegauge-result/v2` e incluir `analysis.evidence` tipado con `expected`, `measured`, `omitted`, `excluded` y `omissions`; cada omisión MUST incluir `symbol_id` y una razón legible por máquina. MUST cumplirse `expected = measured + omitted + excluded`; `excluded` MUST ser cero porque no existe una política explícita.
 
 #### Scenario: Nested statements use deepest ownership
 
 - GIVEN parent/nested callable statement spans
 - WHEN statements are assigned
-- THEN nested statements belong only to nested; zero-owned are omitted, not zeroed
+- THEN nested statements belong only to nested; zero-owned callables are omitted with `no-owned-statements`, not zeroed
+
+#### Scenario: Evidencia de callable ausente
+
+- GIVEN una fuente declarada contiene callables ausentes del informe de cobertura o sin sentencias propias
+- WHEN TypeScript v2 analiza las fuentes
+- THEN cada callable aparece como medido u omitido con su razón, y las omisiones se ordenan por `symbol_id`
+
+#### Scenario: Callables TypeScript sin mediciones
+
+- GIVEN el universo esperado de callables no está vacío y todos los callables se omiten
+- WHEN TypeScript v2 analiza las fuentes
+- THEN devuelve JSON `PARTIAL`, exit `6`, recuentos/razones de evidencia y omite `summary.crap`
+- AND un universo esperado vacío conserva `INCOMPATIBLE_MEASUREMENTS`
 
 ### Requirement: CRAP core
 
@@ -78,7 +93,7 @@ The application MUST feed measurements into unchanged `crap-original-v1`, `cc²(
 
 ### Requirement: CLI contract
 
-`analyze` MUST accept repeated `--input role=path`; no provider flags or manifest is required. Malformed assignments/format are `CLI_ERROR=2`; missing paths `3`; unsupported profiles `4`; invalid artifacts `5`; partial/zero-compatible `6`; complete `0`. One JSON MUST go to stdout; diagnostics go to stderr.
+`analyze` MUST aceptar `--input role=path` repetidos; no se requieren flags del provider ni manifiesto. Asignaciones/formato malformados son `CLI_ERROR=2`; rutas ausentes `3`; perfiles no soportados `4`; artefactos inválidos `5`; resultados parciales o mediciones incompatibles `6`; resultados completos `0`. Un documento JSON MUST ir a stdout; los diagnósticos van a stderr. TypeScript v2 MUST devolver `PARTIAL` con exit `6` cuando existen omisiones aunque no haya callables medidos; el universo esperado vacío MUST conservar `INCOMPATIBLE_MEASUREMENTS`.
 
 #### Scenario: Multi-input invocation
 
@@ -88,7 +103,7 @@ The application MUST feed measurements into unchanged `crap-original-v1`, `cc²(
 
 ### Requirement: Determinism and compatibility
 
-Inputs/diagnostics MUST have stable role/path ordering; symbols sort bytewise by ID; paths use `/` without `realpath`; digests cover exact bytes. Fixtures MUST cover valid, nested, malformed, hostile, unavailable, and uncorrelatable artifacts. Conformance, golden, schema, README, and profile-list checks MUST cover both profiles, role provenance, rename, Kover/Vitest, and exits. Existing single-input provenance MUST remain consumable while an additive role-tagged list records all inputs. Assumption: these Oxc rules are v1; changes require profile v2.
+Inputs/diagnostics MUST tener un orden estable por rol/ruta; los símbolos y omisiones MUST ordenarse byte a byte por ID; las rutas usan `/` sin `realpath`; los digests cubren los bytes exactos. Las fixtures MUST cubrir artefactos válidos, anidados, malformados, hostiles, ausentes e incompletos. Las pruebas de conformidad, goldens, schemas, README y lista de perfiles MUST cubrir ambos perfiles, procedencia por rol, renombre, Kover/Vitest y códigos de salida. La procedencia de una sola entrada MUST seguir siendo consumible mientras una lista adicional por rol registra todas las entradas. El perfil TypeScript v1 deja de aceptarse; la contabilidad completa de evidencia se publica bajo el perfil v2. JaCoCo conserva `codegauge-result/v1`.
 
 #### Scenario: Reordered inputs remain identical
 

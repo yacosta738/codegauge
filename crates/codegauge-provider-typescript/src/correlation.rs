@@ -192,7 +192,10 @@ fn build_observations(
         }
     }
 
-    let mut statements_by_callable: BTreeMap<String, Vec<StatementCoverage>> = BTreeMap::new();
+    let mut statements_by_callable: BTreeMap<String, Vec<StatementCoverage>> = callable_by_id
+        .keys()
+        .map(|id| (id.clone(), Vec::new()))
+        .collect();
     for owned_statement in owned {
         if !callable_by_id.contains_key(&owned_statement.callable_id) {
             return Err(CorrelationError::MissingCallable {

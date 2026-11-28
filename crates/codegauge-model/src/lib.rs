@@ -8,9 +8,10 @@ use std::fmt;
 use std::str::FromStr;
 
 pub const JVM_JACOCO_V1: &str = "jvm-jacoco-v1";
-pub const TYPESCRIPT_OXC_ISTANBUL_V1: &str = "typescript-oxc-istanbul-v1";
+pub const TYPESCRIPT_OXC_ISTANBUL_V2: &str = "typescript-oxc-istanbul-v2";
 pub const CRAP_ORIGINAL_V1: &str = "crap-original-v1";
 pub const RESULT_SCHEMA_V1: &str = "codegauge-result/v1";
+pub const RESULT_SCHEMA_V2: &str = "codegauge-result/v2";
 pub const ERROR_SCHEMA_V1: &str = "codegauge-error/v1";
 
 #[derive(
@@ -86,14 +87,14 @@ pub struct AnalysisInput {
 #[serde(rename_all = "kebab-case")]
 pub enum ProfileId {
     JvmJacocoV1,
-    TypescriptOxcIstanbulV1,
+    TypescriptOxcIstanbulV2,
 }
 
 impl ProfileId {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::JvmJacocoV1 => JVM_JACOCO_V1,
-            Self::TypescriptOxcIstanbulV1 => TYPESCRIPT_OXC_ISTANBUL_V1,
+            Self::TypescriptOxcIstanbulV2 => TYPESCRIPT_OXC_ISTANBUL_V2,
         }
     }
 }
@@ -102,6 +103,30 @@ impl ProfileId {
 pub enum ResultSchemaId {
     #[serde(rename = "codegauge-result/v1")]
     V1,
+    #[serde(rename = "codegauge-result/v2")]
+    V2,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum EvidenceOmissionReason {
+    CoverageFileMissing,
+    NoOwnedStatements,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+pub struct EvidenceOmission {
+    pub symbol_id: String,
+    pub reason: EvidenceOmissionReason,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+pub struct AnalysisEvidence {
+    pub expected: u64,
+    pub measured: u64,
+    pub omitted: u64,
+    pub excluded: u64,
+    pub omissions: Vec<EvidenceOmission>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
@@ -307,6 +332,8 @@ pub struct ToolInfo {
 pub struct Analysis {
     pub status: AnalysisStatus,
     pub symbols: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<AnalysisEvidence>,
 }
 
 #[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
@@ -319,7 +346,8 @@ pub struct CrapSummary {
 
 #[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 pub struct Summary {
-    pub crap: CrapSummary,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crap: Option<CrapSummary>,
 }
 
 #[derive(Clone, Debug, Eq, Hash, JsonSchema, PartialEq, Serialize)]
@@ -396,6 +424,42 @@ pub struct ResultDocument {
     pub profile: ProfileId,
     pub analysis: Analysis,
     pub summary: Summary,
+    pub symbols: Vec<SymbolResult>,
+    pub provenance: Provenance,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+pub enum ResultSchemaV2Id {
+    #[serde(rename = "codegauge-result/v2")]
+    V2,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TypescriptProfileV2Id {
+    TypescriptOxcIstanbulV2,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+pub struct AnalysisV2 {
+    pub status: AnalysisStatus,
+    pub symbols: u64,
+    pub evidence: AnalysisEvidence,
+}
+
+#[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+pub struct SummaryV2 {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crap: Option<CrapSummary>,
+}
+
+#[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+pub struct ResultDocumentV2 {
+    pub schema: ResultSchemaV2Id,
+    pub tool: ToolInfo,
+    pub profile: TypescriptProfileV2Id,
+    pub analysis: AnalysisV2,
+    pub summary: SummaryV2,
     pub symbols: Vec<SymbolResult>,
     pub provenance: Provenance,
 }

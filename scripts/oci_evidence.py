@@ -18,7 +18,7 @@ from typing import Any
 
 SOURCE = "https://github.com/yacosta738/codegauge"
 PROFILE = "jvm-jacoco-v1"
-PROFILES = "jvm-jacoco-v1\ntypescript-oxc-istanbul-v1"
+PROFILES = "jvm-jacoco-v1\ntypescript-oxc-istanbul-v2"
 DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 
 

@@ -293,6 +293,7 @@ const expectedRuntimeChangelogs = new Set([
 ]);
 const expectedPackagePaths = new Set([
   "npm/codegauge/package.json",
+  "npm/codegauge/package-lock.json",
   ...[
     "codegauge-linux-x64-gnu",
     "codegauge-linux-arm64-gnu",
@@ -320,9 +321,9 @@ for (const expectedPath of [
     throw new Error(`exact Release Please chain omitted update path: ${expectedPath}`);
   }
 }
-if (generatedPaths.size !== 35) {
+if (generatedPaths.size !== 36) {
   throw new Error(
-    `expected the exact 35-path Stage-A effective update set, got ${generatedPaths.size}`,
+    `expected the exact 36-path Stage-A effective update set, got ${generatedPaths.size}`,
   );
 }
 
@@ -412,6 +413,46 @@ if (
 ) {
   throw new Error(
     `linked optional dependency rewrites are incomplete: ${JSON.stringify(rewrittenBase.optionalDependencies)}`,
+  );
+}
+
+const npmLockUpdate = updates.find(
+  (update) => update.path === "npm/codegauge/package-lock.json",
+);
+if (!npmLockUpdate) {
+  throw new Error("the npm workspace did not generate the package-lock.json update");
+}
+const npmLockBefore = asPreviousReleaseFixture(
+  fs.readFileSync(
+    path.join(repositoryRoot, "npm/codegauge/package-lock.json"),
+    "utf8",
+  ),
+);
+const rewrittenNpmLock = JSON.parse(
+  npmLockUpdate.updater.updateContent(npmLockBefore),
+);
+if (
+  rewrittenNpmLock.version !== releaseVersion ||
+  rewrittenNpmLock.packages?.[""]?.version !== releaseVersion
+) {
+  throw new Error(
+    `npm package lock versions were not synchronized: top-level=${rewrittenNpmLock.version}, packages[""]=${rewrittenNpmLock.packages?.[""]?.version}`,
+  );
+}
+const lockOptionalDependencies = rewrittenNpmLock.packages[""]
+  .optionalDependencies;
+const packageOptionalDependencies = rewrittenBase.optionalDependencies ?? {};
+const optionalDependencyNames = Object.keys(packageOptionalDependencies).sort();
+if (
+  optionalDependencyNames.length !== 6 ||
+  JSON.stringify(Object.keys(lockOptionalDependencies).sort()) !==
+    JSON.stringify(optionalDependencyNames) ||
+  optionalDependencyNames.some(
+    (name) => lockOptionalDependencies[name] !== packageOptionalDependencies[name],
+  )
+) {
+  throw new Error(
+    `npm package lock optional dependencies were not synchronized: ${JSON.stringify(lockOptionalDependencies)}`,
   );
 }
 

@@ -1777,7 +1777,7 @@ def validate_archive_manifest(path: Path, version: str, source_revision: str) ->
     if evidence.get("mode") == "native":
         if evidence.get("execution") != "native":
             raise ProvenanceError(f"{path.name} native evidence is not executable evidence")
-        if evidence.get("version") != f"codegauge {version}\n" or evidence.get("profiles") != "jvm-jacoco-v1\ntypescript-oxc-istanbul-v1\n":
+        if evidence.get("version") != f"codegauge {version}\n" or evidence.get("profiles") != "jvm-jacoco-v1\ntypescript-oxc-istanbul-v2\n":
             raise ProvenanceError(f"{path.name} native version/profiles evidence drift")
     elif evidence.get("mode") == "cross-target":
         if evidence.get("execution") != "not-run":
@@ -1844,7 +1844,7 @@ def write_binary_evidence(
             "version": version_output,
             "profiles": profiles_output,
         }
-        if version_output != f"codegauge {version}\n" or profiles_output != "jvm-jacoco-v1\ntypescript-oxc-istanbul-v1\n":
+        if version_output != f"codegauge {version}\n" or profiles_output != "jvm-jacoco-v1\ntypescript-oxc-istanbul-v2\n":
             raise ProvenanceError("native release binary version/profiles do not match release metadata")
     elif mode == "cross-target":
         evidence = {
