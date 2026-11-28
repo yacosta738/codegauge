@@ -48,7 +48,7 @@ function targetKey(): string {
 }
 
 function unsupportedPlatform(): never {
-  if (process.platform === "linux" && !hasGlibc()) {
+  if (process.platform === "linux" && (env.CODEGAUGE_LIBC === "musl" || !hasGlibc())) {
     throw new Error(
       "CodeGauge npm packages require a glibc Linux runtime; musl or unknown libc runtimes are unsupported.",
     );
