@@ -203,7 +203,19 @@ fn property_key_name<'a>(key: &PropertyKey<'a>) -> String {
         PropertyKey::PrivateIdentifier(identifier) => {
             format!("#{}", identifier.name.as_str())
         }
-        PropertyKey::StringLiteral(literal) => literal.value.as_str().to_owned(),
+        PropertyKey::StringLiteral(literal) => {
+            let value = literal.value;
+            let mut name = String::new();
+            for character in value.chars() {
+                if let Some(character) = character.to_char() {
+                    name.push(character);
+                } else {
+                    name.push('\u{fffd}');
+                    name.push_str(&format!("{:04x}", character.to_u32()));
+                }
+            }
+            name
+        }
         _ => "<computed>".into(),
     }
 }

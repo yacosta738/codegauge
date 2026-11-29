@@ -2,10 +2,10 @@
 schema: spec-driven
 
 context: |
-  Tech stack: Rust 2024 workspace with six Cargo crates, pinned Rust/Cargo 1.97.1, Clap, serde/schemars, quick-xml, and sha2.
+  Tech stack: Rust 2024 workspace with seven Cargo crates, pinned Rust/Cargo 1.97.1, Clap, serde/schemars, quick-xml, sha2, and Oxc.
   Architecture: Inward-only model -> core -> application -> provider -> CLI layers, plus a conformance crate and checked-in schema/fixture contracts.
-  Distribution: This change covers CI/CD and release distribution through Cargo, npm, Docker, and GitHub Release artifacts; no CI, npm, or Docker files exist yet.
-  Testing: cargo test --workspace --locked, Rust unit/integration/conformance tests, and Python contract checks under tests/.
+  Distribution: GitHub Actions CI and release workflows build and publish Cargo crates, platform-specific npm packages, OCI/Docker images, and GitHub Release assets.
+  Testing: cargo test --workspace --locked, Rust unit/integration/conformance tests, Node tests for the TypeScript npm wrapper, and Python contract/release checks under tests/.
   Style: cargo fmt --all -- --check and cargo clippy --workspace --all-targets --locked -- -D warnings.
   strict_tdd: true
 
@@ -33,7 +33,7 @@ rules:
     - Include sequence diagrams for release and package-resolution flows when they are non-trivial.
     - Document architecture decisions and distribution trade-offs with rationale.
   tasks:
-    - Group tasks by infrastructure, implementation, testing, and release verification phases.
+    - Organize tasks into functional vertical slices, each delivering a complete verifiable outcome
     - Use hierarchical numbering, keep tasks session-sized, and forecast the 400-line review budget.
   apply:
     - Preserve the existing inward-only crate boundaries and public engine contracts.
