@@ -42,7 +42,7 @@ const object = {
 
 #[test]
 fn property_key_callables_keep_baseline_names_and_spans() {
-    let source = r#"const object = { plain() {}, "string-key"() {}, [computed]() {}, "lone\uD800"() {}, "mixed\uD800\uFFFD"() {} };"#;
+    let source = r#"const object = { plain() {}, "string-key"() {}, [computed]() {}, "lone\uD800"() {}, "mixed\uD800\uFFFD"() {}, "replacement\uFFFD"() {} };"#;
     let allocator = Allocator::default();
     let parsed = parse_source(&allocator, source, SourceType::ts()).expect("valid TypeScript");
     let callables = collect_callables(&parsed, "src/keys.ts");
@@ -71,8 +71,12 @@ fn property_key_callables_keep_baseline_names_and_spans() {
                 "typescript:src/keys.ts#lone\u{fffd}d800@65-82".to_owned()
             ),
             (
-                "mixed\u{fffd}d800\u{fffd}".to_owned(),
-                "typescript:src/keys.ts#mixed\u{fffd}d800\u{fffd}@84-108".to_owned()
+                "mixed\u{fffd}d800\u{fffd}fffd".to_owned(),
+                "typescript:src/keys.ts#mixed\u{fffd}d800\u{fffd}fffd@84-108".to_owned()
+            ),
+            (
+                "replacement\u{fffd}".to_owned(),
+                "typescript:src/keys.ts#replacement\u{fffd}@110-134".to_owned()
             )
         ]
     );

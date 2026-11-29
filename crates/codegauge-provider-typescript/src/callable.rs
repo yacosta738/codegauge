@@ -205,10 +205,15 @@ fn property_key_name<'a>(key: &PropertyKey<'a>) -> String {
         }
         PropertyKey::StringLiteral(literal) => {
             let value = literal.value;
+            let has_lone_surrogate = value.has_lone_surrogate();
             let mut name = String::new();
             for character in value.chars() {
                 if let Some(character) = character.to_char() {
-                    name.push(character);
+                    if has_lone_surrogate && character == '\u{fffd}' {
+                        name.push_str("\u{fffd}fffd");
+                    } else {
+                        name.push(character);
+                    }
                 } else {
                     name.push('\u{fffd}');
                     name.push_str(&format!("{:04x}", character.to_u32()));

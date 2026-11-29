@@ -2,7 +2,7 @@
 
 ## Technical Approach
 
-Upgrade the six exact workspace OXC pins together from `0.147.0` to `0.158.0`, resolve the corresponding `Cargo.lock` graph with the smallest necessary dependency changes, and retain the Rust toolchain and workspace MSRV at `1.97.1`. Within `parser.rs`, adapt `ParserReturn.panicked` to `ParserReturn.fatal_error`; keep rejection on either a fatal result or non-empty diagnostics, and retain the existing `ParseError` contract. Within `callable.rs`, convert WTF-8 code points to the provider's existing property-key identity encoding without changing ordinary U+FFFD scalars.
+Upgrade the six exact workspace OXC pins together from `0.147.0` to `0.158.0`, resolve the corresponding `Cargo.lock` graph with the smallest necessary dependency changes, and retain the Rust toolchain and workspace MSRV at `1.97.1`. Within `parser.rs`, adapt `ParserReturn.panicked` to `ParserReturn.fatal_error`; keep rejection on either a fatal result or non-empty diagnostics, and retain the existing `ParseError` contract. Within `callable.rs`, convert WTF-8 code points to the provider's existing property-key identity encoding, including the legacy `U+FFFDfffd` encoding when the same key contains a lone surrogate.
 
 Before changing production source or dependency pins, add focused characterization coverage and run it against the current locked `0.147.0` baseline. Cover exact callable identities for identifier, string, computed, and valid lone-surrogate property keys; strengthen the existing omission test to assert both complete IDs, reasons, order, and evidence counts; and cover parse rejection through the parser and CLI error boundary. A candidate compile error caused by the renamed OXC field is an expected API incompatibility, not behavioral RED. After the parser and property-key adapters, run the same characterization checks against the candidate dependencies. If the compatibility adapter introduces a new identity defect, add a focused regression and complete RED-GREEN before accepting it; then run the locked workspace verification described below.
 
@@ -44,7 +44,7 @@ The change stays inside the existing TypeScript provider and dependency boundary
 
 ## Data Flow
 
-The declared TypeScript source enters the TypeScript provider. `parse_source` uses OXC and rejects fatal parser results or diagnostics. On successful parsing, the provider discovers callables, correlates source spans with Istanbul coverage, and returns measured symbols plus omissions and evidence. The application and CLI retain their current result/error handling; the migration changes only the OXC resolution and the provider's fatal-flag adapter.
+The declared TypeScript source enters the TypeScript provider. `parse_source` uses OXC and rejects fatal parser results or diagnostics. On successful parsing, the provider discovers callables, correlates source spans with Istanbul coverage, and returns measured symbols plus omissions and evidence. The application and CLI retain their current result/error handling; the migration changes only the OXC resolution and the provider's parser-flag and callable-identity adapters.
 
 ## File Changes
 
@@ -53,7 +53,7 @@ The declared TypeScript source enters the TypeScript provider. `parse_source` us
 | `Cargo.toml` | Modify | Change only the six direct workspace OXC exact pins to `=0.158.0`; preserve `rust-version = "1.97.1"` and all other dependencies. |
 | `Cargo.lock` | Modify | Record the candidate OXC dependency graph and only the transitive changes it requires. |
 | `crates/codegauge-provider-typescript/src/parser.rs` | Modify | Read `ParserReturn.fatal_error` instead of `panicked`; preserve rejection on fatal results or diagnostics and preserve `ParseError`. |
-| `crates/codegauge-provider-typescript/src/callable.rs` | Modify | Preserve the existing identity encoding for lone surrogate code points and avoid altering real U+FFFD characters. |
+| `crates/codegauge-provider-typescript/src/callable.rs` | Modify | Preserve the existing identity encoding for lone surrogate code points and U+FFFD scalars, including the legacy `U+FFFDfffd` representation in mixed keys. |
 | `crates/codegauge-provider-typescript/tests/typescript.rs` | Modify | Add exact callable identity characterization for property-key forms, including a valid lone-surrogate case, and parser rejection/error-contract coverage. |
 | `crates/codegauge-cli/tests/cli.rs` | Modify | Strengthen the existing omission test with exact IDs, reason ordering, and evidence arithmetic; add an invalid-input/exit-code check for a fatal TypeScript parse. |
 | `.agents/sdd/specs/typescript-oxc-jvm-jacoco/spec.md` | Reference only | Preserve the canonical contract; do not modify it. |
@@ -79,7 +79,7 @@ if fatal_error || !diagnostics.is_empty() {
 
 The tests must preserve these existing observable contracts:
 
-- Callable IDs retain `typescript:<normalized-path>#<name>@<start>-<end>` with UTF-8 byte spans and deterministic order. Capture exact expected IDs from the passing baseline for static identifier, string, computed, and valid lone-surrogate keys. A real U+FFFD scalar remains unchanged even when the same key also contains a lone surrogate.
+- Callable IDs retain `typescript:<normalized-path>#<name>@<start>-<end>` with UTF-8 byte spans and deterministic order. Capture exact expected IDs from the passing baseline for static identifier, string, computed, and valid lone-surrogate keys. A real U+FFFD scalar in a key with a lone surrogate retains the baseline `U+FFFDfffd` encoding; a standalone U+FFFD remains unchanged.
 - The omission scenario reports `typescript:fixtures/typescript/vitest/src/covered.ts#empty@55-80` with `no-owned-statements`, then `typescript:fixtures/typescript/vitest/src/omitted.ts#omitted@7-49` with `coverage-file-missing`, ordered bytewise by complete ID. Counts remain `expected = 3`, `measured = 1`, `omitted = 2`, `excluded = 0`, and `expected = measured + omitted + excluded`.
 - Fatal parsing remains a `ParseError` with the existing diagnostics accessor and display prefix. Provider/CLI handling remains invalid input, with error code `INVALID_INPUT` and exit code `5`; it must not return a partial analysis result.
 
@@ -87,7 +87,7 @@ The tests must preserve these existing observable contracts:
 
 | Layer | What to Test | Approach |
 |-------|--------------|----------|
-| Provider unit/integration | Exact callable names and complete IDs for property-key forms, including a mixed lone-surrogate/U+FFFD string; deterministic identity ordering; invalid parse returns `ParseError` and preserves diagnostics/display behavior. | Add focused tests in `crates/codegauge-provider-typescript/tests/typescript.rs`. Use valid escaped property keys and a malformed source accepted as invalid on the baseline. |
+| Provider unit/integration | Exact callable names and complete IDs for property-key forms, including mixed lone-surrogate/U+FFFD and standalone U+FFFD strings; deterministic identity ordering; invalid parse returns `ParseError` and preserves diagnostics/display behavior. | Add focused tests in `crates/codegauge-provider-typescript/tests/typescript.rs`. Use valid escaped property keys and a malformed source accepted as invalid on the baseline. |
 | CLI integration | Both omission reasons, exact symbol IDs, bytewise ordering, complete evidence counts and arithmetic; fatal parse maps to `INVALID_INPUT` and exit `5`, not a partial result. | Strengthen `typescript_missing_evidence_is_partial_with_machine_readable_reasons` and add a focused invalid-source case in `crates/codegauge-cli/tests/cli.rs`. |
 | Baseline gate | New characterization tests pass before changing pins or production source. | Run `cargo test -p codegauge-provider-typescript --locked` and `cargo test -p codegauge-cli --locked` with the existing `0.147.0` lockfile. Treat an expected candidate API compile error after pinning as API breakage, not a behavioral test failure. |
 | Candidate dependency/lock gate | All six direct pins and lock entries are exactly `0.158.0`; the resolved OXC graph matches the candidate requirements; unrelated lock records remain unchanged; Rust remains `1.97.1`. | Verify non-yanked crates.io metadata and `rust-version = 1.97.0` for all six crates. Inspect `cargo metadata --locked --format-version 1` and the locked dependency tree. Compare baseline and candidate lockfile package records (name, version, source, checksum, dependency edges), allowing differences only in the union of the old and new transitive OXC closures. Confirm no unrelated package resolution drift. |
