@@ -22,7 +22,7 @@ Define the versioned CLI contract, provide a working direct-consumer example, an
 - [x] **RPI-008.2 — Provide a direct CLI example.** Show an Agent Harness shell call with an explicit binary path, fixture inputs, JSON result handling, and no embedded policy decision.
 - [x] **RPI-008.3 — Add a reproducible smoke test.** Exercise JaCoCo `COMPLETE` / result v1, TypeScript Istanbul `PARTIAL` / result v2, error schema/exit code, input digests, and deterministic outputs.
 - [x] **RPI-008.4 — Evaluate MCP.** Compare direct CLI invocation with an MCP adapter and document why a new server is or is not justified.
-- [ ] **RPI-008.5 — Integrate into CI and deliver.** Run the smoke test in CI using the locked Rust toolchain; publish a focused draft PR with validation and decision evidence.
+- [x] **RPI-008.5 — Integrate into CI and deliver.** Run the smoke test in CI using the locked Rust toolchain; publish a focused draft PR with validation and decision evidence.
 
 ## Acceptance Criteria
 
@@ -44,6 +44,7 @@ Define the versioned CLI contract, provide a working direct-consumer example, an
 - Existing fixtures and tests provide JaCoCo `COMPLETE` / result v1 and Istanbul `PARTIAL` / result v2 with structured omissions and per-input SHA-256 provenance; timestamp is the only nondeterministic result field.
 - GitHub release/tag queries returned empty lists and npm returned 404 for the wrapper and six platform packages; crates.io availability is unverified due API `403`.
 - Stack layer 3 draft PR [#121](https://github.com/yacosta738/codegauge/pull/121) implements the README, offline smoke test, and CI step; hosted run `46313458169` passed Rust/contract quality and npm wrappers on Ubuntu/macOS. PRs #119–#121 are linked with correct bases; no merge occurred.
+- Stack layer 4 draft PR [#122](https://github.com/yacosta738/codegauge/pull/122) records verification/QA and the `qa` state; it is based on PR #121. Hosted CI is pending; no merge occurred.
 - Stack layers 1 and 2 (PRs #119 and #120) are draft and passed hosted checks on their initial heads. No merge occurred; recheck current heads after the RPI update.
 - Engram is unavailable in this session; do not claim a memory mirror.
 
@@ -53,4 +54,4 @@ Working
 
 ## Next Action
 
-Layer 4 verification/QA evidence is complete. Create its draft PR on top of PR #121, verify hosted checks, and keep all Stack layers unmerged until explicit authorization.
+Recheck PR #122 hosted CI, then continue with the remaining release and dependency work. Keep all four drafts unmerged and do not modify Agent Harness or add MCP.
