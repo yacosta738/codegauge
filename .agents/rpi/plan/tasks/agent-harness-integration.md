@@ -18,10 +18,10 @@ Define the versioned CLI contract, provide a working direct-consumer example, an
 
 ## Work Items
 
-- [ ] **RPI-008.1 — Specify the consumer contract.** Document capability discovery, profiles, explicit inputs, result/error schemas, exit codes, partial evidence, provenance, and before/after runs.
-- [ ] **RPI-008.2 — Provide a direct CLI example.** Show an Agent Harness shell call with an explicit binary path, fixture inputs, JSON result handling, and no embedded policy decision.
-- [ ] **RPI-008.3 — Add a reproducible smoke test.** Exercise JaCoCo `COMPLETE` / result v1, TypeScript Istanbul `PARTIAL` / result v2, error schema/exit code, input digests, and deterministic outputs.
-- [ ] **RPI-008.4 — Evaluate MCP.** Compare direct CLI invocation with an MCP adapter and document why a new server is or is not justified.
+- [x] **RPI-008.1 — Specify the consumer contract.** Document capability discovery, profiles, explicit inputs, result/error schemas, exit codes, partial evidence, provenance, and before/after runs.
+- [x] **RPI-008.2 — Provide a direct CLI example.** Show an Agent Harness shell call with an explicit binary path, fixture inputs, JSON result handling, and no embedded policy decision.
+- [x] **RPI-008.3 — Add a reproducible smoke test.** Exercise JaCoCo `COMPLETE` / result v1, TypeScript Istanbul `PARTIAL` / result v2, error schema/exit code, input digests, and deterministic outputs.
+- [x] **RPI-008.4 — Evaluate MCP.** Compare direct CLI invocation with an MCP adapter and document why a new server is or is not justified.
 - [ ] **RPI-008.5 — Integrate into CI and deliver.** Run the smoke test in CI using the locked Rust toolchain; publish a focused draft PR with validation and decision evidence.
 
 ## Acceptance Criteria
@@ -43,6 +43,7 @@ Define the versioned CLI contract, provide a working direct-consumer example, an
 - The CLI requires explicit `--profile` and `--input role=path` arguments. `PARTIAL` and `INCOMPATIBLE_MEASUREMENTS` both use exit `6`; consumers must inspect the result schema and `analysis.status`.
 - Existing fixtures and tests provide JaCoCo `COMPLETE` / result v1 and Istanbul `PARTIAL` / result v2 with structured omissions and per-input SHA-256 provenance; timestamp is the only nondeterministic result field.
 - GitHub release/tag queries returned empty lists and npm returned 404 for the wrapper and six platform packages; crates.io availability is unverified due API `403`.
+- Stack layer 3 draft PR #121 implements the README, offline smoke test, and CI step; hosted run `46313458169` passed Rust/contract quality and npm wrappers on Ubuntu/macOS. PRs #119–#121 are linked with correct bases; no merge occurred.
 - Stack #120 layers 1 (`docs/agent-harness-discovery-proposal`, PR #119) and 2 (`docs/agent-harness-contract-design`, PR #120) are draft and passed hosted checks on their initial heads. No merge occurred; recheck current heads after the RPI update.
 - Stack layer 3 draft PR [#121](https://github.com/yacosta738/codegauge/pull/121) adds the local CLI example/smoke/CI. Hosted run `46313214754` passed Rust/contract quality and npm wrappers on Ubuntu and macOS; no merge occurred.
 - Engram is unavailable in this session; do not claim a memory mirror.
@@ -53,4 +54,4 @@ Working
 
 ## Next Action
 
-Layer 3 is draft PR #121 with passing hosted checks. Layer 4 records verification/QA; do not modify Agent Harness, add MCP, or merge without authorization.
+Create layer 4 verification/QA evidence and a final Stack draft PR; do not modify Agent Harness, add MCP, or merge without authorization.

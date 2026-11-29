@@ -23,7 +23,7 @@ Chained PRs recommended: Yes; canonical strategy `github-stacked-prs`.
 | 1 | `main` | `main` | `docs/agent-harness-discovery-proposal` | RPI task, exploration, proposal, state (~285 lines) |
 | 2 | `main` | Layer 1 | `docs/agent-harness-contract-design` | Delta spec, design, tasks, state (~365 changed lines) |
 | 3 | `main` | Layer 2 | `feat/agent-harness-cli-smoke` | README example, smoke script, CI step (383 changed lines) |
-| 4 | `main` | Layer 3 | `docs/agent-harness-verification` | Verify/QA reports, final task/state evidence (~180 lines) |
+| 4 | `main` | Layer 3 | `docs/agent-harness-verification` | Verify/QA reports, final task/state evidence (260 changed lines) |
 
 No Stack layer may be merged without separate explicit authorization.
 
@@ -36,21 +36,21 @@ No Stack layer may be merged without separate explicit authorization.
 ## Slice 2: Deliver the local consumer example and offline smoke test
 
 - [x] 2.1 Add `examples/agent-harness/README.md` with local build/setup, `version` and `profiles`, explicit roles, JSON/error/exit interpretation, provenance, and partial-evidence caveats.
-- [ ] 2.2 Show separate before/after commands using the same `CODEGAUGE_BIN` and profile, artifacts from the same instrumenter version/settings, and distinct provenance; Harness owns comparison/policy, CodeGauge measures.
-- [ ] 2.3 Add stdlib-only `tests/agent_harness_smoke.py`; use `CODEGAUGE_BIN` or default `target/debug/codegauge`, fail clearly if unavailable, and require no network/credentials.
-- [ ] 2.4 Assert discovery, JaCoCo v1 complete, Vitest v2 partial counts/reasons, malformed-input error v1/exit5, missing-path error v1/exit3, stdout/stderr, exit codes, and exact-byte primary/role SHA-256 values.
-- [ ] 2.5 Repeat the TypeScript fixture with the same binary/profile/inputs and compare JSON masking only `provenance.analysis_timestamp`; focused CLI tests and smoke pass.
-- [ ] 2.6 Document direct shell as sufficient and no MCP server unless a concrete measurable benefit is identified; no Agent Harness repo changes.
+- [x] 2.2 Show separate before/after commands using the same `CODEGAUGE_BIN` and profile, artifacts from the same instrumenter version/settings, and distinct provenance; Harness owns comparison/policy, CodeGauge measures.
+- [x] 2.3 Add stdlib-only `tests/agent_harness_smoke.py`; use `CODEGAUGE_BIN` or default `target/debug/codegauge`, fail clearly if unavailable, and require no network/credentials.
+- [x] 2.4 Assert discovery, JaCoCo v1 complete, Vitest v2 partial counts/reasons, malformed-input error v1/exit5, missing-path error v1/exit3, stdout/stderr, exit codes, and exact-byte primary/role SHA-256 values.
+- [x] 2.5 Repeat the TypeScript fixture with the same binary/profile/inputs and compare JSON masking only `provenance.analysis_timestamp`; focused CLI tests and smoke pass.
+- [x] 2.6 Document direct shell as sufficient and no MCP server unless a concrete measurable benefit is identified; no Agent Harness repo changes.
 
 ## Slice 3: Gate the smoke contract in CI
 
-- [ ] 3.1 In `.github/workflows/ci.yml`, build the local CLI with the locked toolchain before running the smoke test in the quality job.
-- [ ] 3.2 `cargo +1.97.1 build --locked -p codegauge-cli --bin codegauge`, full workspace tests/fmt/Clippy, Python bootstrap/README, smoke, `actionlint`, and `git diff --check` pass.
-- [ ] 3.3 Runtime implementation scope is limited to the README, smoke script, and CI step; remaining diff is SDD/RPI documentation. No credentials, network dependency, releases, schema/profile/source, or Agent Harness repository changes.
+- [x] 3.1 In `.github/workflows/ci.yml`, build the local CLI with the locked toolchain before running the smoke test in the quality job.
+- [x] 3.2 `cargo +1.97.1 build --locked -p codegauge-cli --bin codegauge`, full workspace tests/fmt/Clippy, Python bootstrap/README, smoke, `actionlint`, and `git diff --check` pass.
+- [x] 3.3 Runtime implementation scope is limited to the README, smoke script, and CI step; remaining diff is SDD/RPI documentation. No credentials, network dependency, releases, schema/profile/source, or Agent Harness repository changes.
 
 ## Acceptance Checklist
 
-- [ ] Smoke inventory matches existing CLI behavior and schema requirements; all listed success/error cases, digests, stream boundaries, and timestamp-only determinism checks pass.
-- [ ] README uses a local binary and keeps before/after analysis separate from Harness-owned policy.
-- [ ] CI builds the locked local CLI before the offline smoke test; required checks pass.
+- [x] Smoke inventory matches existing CLI behavior and schema requirements; all listed success/error cases, digests, stream boundaries, and timestamp-only determinism checks pass.
+- [x] README uses a local binary and keeps before/after analysis separate from Harness-owned policy.
+- [x] CI builds the locked local CLI before the offline smoke test; required checks pass.
 - [x] No MCP adapter is added; no network credentials or Agent Harness repository changes are used.
