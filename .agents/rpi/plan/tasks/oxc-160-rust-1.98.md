@@ -44,6 +44,7 @@ Upgrade all six OXC crates atomically to `0.160.0`, preserve TypeScript and publ
 - Preserve pre-existing untracked paths; do not merge or publish.
 - Bottom Stack draft PR [#112](https://github.com/yacosta738/codegauge/pull/112) contains only the RPI task, OXC exploration, and proposal. Current head `7107c38` passed hosted run `46295232466`: Rust/contract quality and npm wrapper jobs on Ubuntu and macOS.
 - Stack #114 links draft PR #112 and layer-2 draft PR #113 with correct parent/base relationships. PR #113 hosted run `46296269107` passed Rust/contract quality and npm wrapper jobs on Ubuntu and macOS; no rebase was required and no merge occurred.
+- Layer-3 draft PR [#115](https://github.com/yacosta738/codegauge/pull/115) contains the OXC/provider and toolchain implementation. Hosted run `46297588851` passed the minimum Rust version check, Rust/contract quality, and npm wrapper jobs on Ubuntu and macOS.
 
 ## Status
 
@@ -51,4 +52,4 @@ Working
 
 ## Next Action
 
-Layer 3 contains the OXC/provider and toolchain implementation with passing local checks. Create independent verification/QA artifacts in layer 4; no merge is authorized.
+Layer 3 draft PR #115 has passing hosted checks. Layer 4 adds the independent verification/QA report; keep the Stack draft and do not merge without explicit authorization.
