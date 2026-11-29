@@ -22,7 +22,7 @@ Chained PRs recommended: Yes; canonical strategy `github-stacked-prs`.
 |---|---|---|---|---|
 | 1 | `main` | `main` | `docs/agent-harness-discovery-proposal` | RPI task, exploration, proposal, state (~285 lines) |
 | 2 | `main` | Layer 1 | `docs/agent-harness-contract-design` | Delta spec, design, tasks, state (~365 changed lines) |
-| 3 | `main` | Layer 2 | `feat/agent-harness-cli-smoke` | README example, smoke script, CI step (~376 lines) |
+| 3 | `main` | Layer 2 | `feat/agent-harness-cli-smoke` | README example, smoke script, CI step (383 changed lines) |
 | 4 | `main` | Layer 3 | `docs/agent-harness-verification` | Verify/QA reports, final task/state evidence (~180 lines) |
 
 No Stack layer may be merged without separate explicit authorization.
@@ -35,7 +35,7 @@ No Stack layer may be merged without separate explicit authorization.
 
 ## Slice 2: Deliver the local consumer example and offline smoke test
 
-- [ ] 2.1 Add `examples/agent-harness/README.md` with local build/setup, `version` and `profiles`, explicit roles, JSON/error/exit interpretation, provenance, and partial-evidence caveats.
+- [x] 2.1 Add `examples/agent-harness/README.md` with local build/setup, `version` and `profiles`, explicit roles, JSON/error/exit interpretation, provenance, and partial-evidence caveats.
 - [ ] 2.2 Show separate before/after commands using the same `CODEGAUGE_BIN` and profile, artifacts from the same instrumenter version/settings, and distinct provenance; Harness owns comparison/policy, CodeGauge measures.
 - [ ] 2.3 Add stdlib-only `tests/agent_harness_smoke.py`; use `CODEGAUGE_BIN` or default `target/debug/codegauge`, fail clearly if unavailable, and require no network/credentials.
 - [ ] 2.4 Assert discovery, JaCoCo v1 complete, Vitest v2 partial counts/reasons, malformed-input error v1/exit5, missing-path error v1/exit3, stdout/stderr, exit codes, and exact-byte primary/role SHA-256 values.
