@@ -53,6 +53,7 @@ Recover CodeGauge through technical stabilization, correctness verification, rel
 - OXC `0.158.0` migration completed locally: exact six pins and required lock closure, parser `fatal_error` adaptation, and a `callable.rs` WTF-8 compatibility conversion preserving prior symbol IDs. A mixed lone-surrogate/U+FFFD case produced RED against the first adapter and passed after the minimal fix; all focused tests, conformance, workspace tests, fmt, Clippy, check, and metadata passed before the commit. No merge or publication was performed.
 - Independent OXC verification returned `PASS WITH WARNINGS` with 12/12 delta scenarios compliant; acceptance QA returned `PASS WITH WARNINGS` with 12/12 scenarios and 40 focused tests passed. Warnings are limited to absent optional deterministic runner enforcement and the untouched pre-existing generated absolute-path coverage report. OpenSpec `state.yaml` is at `qa`, with archive deferred until delivery/merge authorization.
 - After PR #99 merged, `origin/main` advanced to `9afbd80`; OXC commit `d3bcd2aedf095d6c61e4715196ef863cab98ada9` rebased cleanly onto it. Fresh post-rebase `cargo test --workspace --locked`, `cargo fmt --all -- --check`, Clippy, `cargo check`, Cargo metadata, `tests/bootstrap_checks.py`, and `tests/readme_checks.py` all passed. Only the two protected pre-existing untracked paths remain outside the commit.
+- OXC PR [#101](https://github.com/yacosta738/codegauge/pull/101) is ready for review, assigned to `yacosta738`, labeled `dependencies` and `rust`, and references issue #95. Hosted run `46245925437` passed Rust/contract quality and npm wrapper jobs on `ubuntu-24.04` and `macos-15`. No merge was performed; the SDD change remains at QA pending the archive gate.
 
 ## Status
 
@@ -60,4 +61,4 @@ Working
 
 ## Next Action
 
-Create the verified OXC implementation PR without merging, then address quick-xml PR #76 in a separate worktree/branch so the changes remain reviewable.
+Recheck PR #101 hosted CI after the tracker update, then address quick-xml PR #76 in a separate worktree/branch so the changes remain reviewable.
