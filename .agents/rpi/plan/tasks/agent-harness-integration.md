@@ -44,6 +44,7 @@ Define the versioned CLI contract, provide a working direct-consumer example, an
 - Existing fixtures and tests provide JaCoCo `COMPLETE` / result v1 and Istanbul `PARTIAL` / result v2 with structured omissions and per-input SHA-256 provenance; timestamp is the only nondeterministic result field.
 - GitHub release/tag queries returned empty lists and npm returned 404 for the wrapper and six platform packages; crates.io availability is unverified due API `403`.
 - Stack #120 layers 1 (`docs/agent-harness-discovery-proposal`, PR #119) and 2 (`docs/agent-harness-contract-design`, PR #120) are draft and passed hosted checks on their initial heads. No merge occurred; recheck current heads after the RPI update.
+- Stack layer 3 draft PR [#121](https://github.com/yacosta738/codegauge/pull/121) adds the local CLI example/smoke/CI. Hosted run `46313214754` passed Rust/contract quality and npm wrappers on Ubuntu and macOS; no merge occurred.
 - Engram is unavailable in this session; do not claim a memory mirror.
 
 ## Status
@@ -52,4 +53,4 @@ Working
 
 ## Next Action
 
-Layer 2 is draft PR #120 with passing initial hosted checks. Continue with the CodeGauge README/smoke/CI implementation in layer 3; do not modify Agent Harness or add MCP.
+Layer 3 is draft PR #121 with passing hosted checks. Layer 4 records verification/QA; do not modify Agent Harness, add MCP, or merge without authorization.
