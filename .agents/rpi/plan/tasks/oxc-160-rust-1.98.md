@@ -19,8 +19,8 @@ Upgrade all six OXC crates atomically to `0.160.0`, preserve TypeScript and publ
 
 - [x] **RPI-009.1 — Audit version declarations.** Located every MSRV/build-toolchain declaration, classified active pins vs historical archives, and confirmed baseline OXC `0.158.0` / Rust `1.97.1`.
 - [x] **RPI-009.2 — Characterize the provider contract.** Added and passed exact baseline identities for string/numeric/bigint/computed keys and mixed surrogate-pair forms on OXC `0.158.0` before dependency edits.
-- [ ] **RPI-009.3 — Migrate OXC in lockstep.** Upgrade all six exact crates to `0.160.0`; adapt `StaticStringLiteral` and preserve baseline IDs, metrics, and conformance behavior.
-- [ ] **RPI-009.4 — Synchronize toolchain metadata.** Set MSRV `1.98.1`; set reproducible CI/release/Docker builds to `1.100.0`; update scripts/tests/docs and add an explicit MSRV verification job.
+- [x] **RPI-009.3 — Migrate OXC in lockstep.** Upgraded all six exact crates to `0.160.0`; adapted `StaticStringLiteral` and preserved baseline IDs, metrics, and conformance behavior.
+- [x] **RPI-009.4 — Synchronize toolchain metadata.** Set MSRV `1.98.1`; set reproducible CI/release/Docker builds to `1.100.0`; updated scripts/tests/docs and added an explicit MSRV verification job.
 - [ ] **RPI-009.5 — Verify and deliver.** Run MSRV checks on `1.98.1`, full workspace tests/format/Clippy on `1.100.0`, schema/conformance/Python/npm/distribution checks, and compare the lockfile. Deliver a focused issue-linked PR; do not merge or publish.
 
 ## Acceptance Criteria
@@ -39,8 +39,7 @@ Upgrade all six OXC crates atomically to `0.160.0`, preserve TypeScript and publ
 - Current `main`: `337366753c98729b9cb499d47ea4b32309ce151b`, with the OXC 0.158 fix merged.
 - Crates.io metadata indicates OXC `0.160.0` requires Rust `1.98.0`; all six crates must move together.
 - Rust `1.98.0` has a documented trait-object-vtable miscompilation fixed in `1.98.1`. CodeGauge uses trait objects, so do not claim `1.98.0` as supported MSRV. Local Rust `1.100.0` was installed by rustup when queried.
-- A separate unpublished local snapshot contains the RPI-009.3/.4 OXC and toolchain implementation and passed local checks, but those changes are not in this Stack layer. The Stack task checkboxes remain pending until their implementation layer is reviewed.
-- On the local source snapshot, `cargo +1.98.1 check --workspace --locked`, `cargo +1.100.0 metadata --locked --format-version 1`, full tests, fmt, Clippy, affected Python checks, and `actionlint` across all eight workflows passed. Cargo emitted non-fatal warnings for an unused workspace version field and two conformance dependencies.
+- Stack layer 3 (`fix/oxc-160-provider-toolchain`) contains the OXC `0.160.0` and toolchain changes. `cargo +1.98.1 check --workspace --locked`, `cargo +1.100.0 metadata --locked --format-version 1`, full tests, fmt, Clippy, affected Python checks, npm/package dry-run, and `actionlint` across all eight workflows passed. Cargo emitted non-fatal warnings for an unused workspace version field and two conformance dependencies.
 - No public GitHub release or tags and no public npm package were found; GHCR remains unverified. This reduces known downstream risk but does not remove the need to document the MSRV change for the first public release.
 - Preserve pre-existing untracked paths; do not merge or publish.
 - Bottom Stack draft PR [#112](https://github.com/yacosta738/codegauge/pull/112) contains only the RPI task, OXC exploration, and proposal. Current head `7107c38` passed hosted run `46295232466`: Rust/contract quality and npm wrapper jobs on Ubuntu and macOS.
@@ -52,4 +51,4 @@ Working
 
 ## Next Action
 
-Layer 2 is draft PR #113 with passing hosted checks. Continue with the OXC/provider and toolchain implementation in layer 3; no merge is authorized.
+Layer 3 contains the OXC/provider and toolchain implementation with passing local checks. Create independent verification/QA artifacts in layer 4; no merge is authorized.

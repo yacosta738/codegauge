@@ -129,7 +129,7 @@ def _version_files(version: str, *, include_typescript: bool) -> dict[str, str]:
             )
         ),
         "Dockerfile": (
-            "FROM rust:1.97.1-alpine@sha256:" + "a" * 64 + "\n"
+            "FROM rust:1.100.0-alpine3.21@sha256:9ebb58cb22e0b1d959d5cb58de06e8e45b67760c80eaccaf8b7bbc4dfc6c1be9\n"
             "ARG CODEGAUGE_VERSION=unknown\n"
             "ARG CODEGAUGE_REVISION=unknown\n"
             "FROM alpine:3.24@sha256:" + "b" * 64 + "\n"

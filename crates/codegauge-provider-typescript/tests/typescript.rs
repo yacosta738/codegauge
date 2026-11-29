@@ -83,6 +83,56 @@ fn property_key_callables_keep_baseline_names_and_spans() {
 }
 
 #[test]
+fn static_property_keys_and_surrogate_pairs_keep_baseline_identities() {
+    let source = r#"const object = { "string-key"() {}, 1() {}, 1n() {}, "fixed\uD83D\uDE00"() {}, "mixed-fixed-braced\uD83D\u{DE00}"() {}, "mixed-braced-fixed\u{D83D}\uDE00"() {}, "braced-pair\u{D83D}\u{DE00}"() {}, [computed]() {} };"#;
+    let allocator = Allocator::default();
+    let parsed = parse_source(&allocator, source, SourceType::ts()).expect("valid TypeScript");
+    let callables = collect_callables(&parsed, "src/keys.ts");
+    let identities = callables
+        .iter()
+        .map(|callable| (callable.name.clone(), callable.id()))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        identities,
+        vec![
+            (
+                "string-key".to_owned(),
+                "typescript:src/keys.ts#string-key@17-34".to_owned()
+            ),
+            (
+                "<computed>".to_owned(),
+                "typescript:src/keys.ts#<computed>@36-42".to_owned()
+            ),
+            (
+                "<computed>".to_owned(),
+                "typescript:src/keys.ts#<computed>@44-51".to_owned()
+            ),
+            (
+                "fixed\u{1f600}".to_owned(),
+                "typescript:src/keys.ts#fixed\u{1f600}@53-77".to_owned()
+            ),
+            (
+                "mixed-fixed-braced\u{1f600}".to_owned(),
+                "typescript:src/keys.ts#mixed-fixed-braced\u{1f600}@79-118".to_owned()
+            ),
+            (
+                "mixed-braced-fixed\u{1f600}".to_owned(),
+                "typescript:src/keys.ts#mixed-braced-fixed\u{1f600}@120-159".to_owned()
+            ),
+            (
+                "braced-pair\u{1f600}".to_owned(),
+                "typescript:src/keys.ts#braced-pair\u{1f600}@161-195".to_owned()
+            ),
+            (
+                "<computed>".to_owned(),
+                "typescript:src/keys.ts#<computed>@197-212".to_owned()
+            )
+        ]
+    );
+}
+
+#[test]
 fn class_method_keys_encode_replacement_characters_only_with_lone_surrogates() {
     let cases = [
         (

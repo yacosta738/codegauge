@@ -38,22 +38,24 @@ Stack plan (authorized by the user; no merge is authorized):
 
 ## Slice 2: Atomic OXC and Rust toolchain migration
 
-- [ ] 2.1 Pin all six OXC crates to `=0.160.0` in `Cargo.toml`; update only their required `Cargo.lock` closure and verify seven crate manifests retain `rust-version.workspace = true`.
-- [ ] 2.2 Run unchanged characterization tests on `0.160.0` before production edits. Any baseline ID/name/order difference is a regression: stop; never rewrite expectations or `tests/golden/typescript-valid.json`.
-- [ ] 2.3 GREEN: In `crates/codegauge-provider-typescript/src/callable.rs`, route `StaticStringLiteral` through existing WTF-8 conversion; preserve numeric/bigint naming and verify `api_probe.rs`, provider, and conformance tests.
+- [x] 2.1 Pin all six OXC crates to `=0.160.0` in `Cargo.toml`; update only their required `Cargo.lock` closure and verify seven crate manifests retain `rust-version.workspace = true`.
+- [x] 2.2 Run unchanged characterization tests on `0.160.0` before production edits. Any baseline ID/name/order difference is a regression: stop; never rewrite expectations or `tests/golden/typescript-valid.json`.
+- [x] 2.3 GREEN: In `crates/codegauge-provider-typescript/src/callable.rs`, route `StaticStringLiteral` through existing WTF-8 conversion; preserve numeric/bigint naming and verify `api_probe.rs`, provider, and conformance tests.
 
 ### Slice 2 Evidence
 
-- Candidate dependency/API evidence is pending in layer 3; do not treat the separate unpublished source snapshot as part of this docs layer.
-- [ ] 2.4 Set workspace MSRV to `1.98.1` in `Cargo.toml`; synchronize operational pins to `1.100.0` in `rust-toolchain.toml`, CI/release workflows, Docker, release scripts, tests, README, and `.agents/sdd/config.yaml`. Audit all eight workflows; verify the Docker builder's immutable digest, keep `scripts/package_release.py` generic, and confirm release provenance records `1.100.0`.
-- [ ] 2.5 Document the MSRV/build-toolchain split and first-release announcement requirement. Run `cargo +1.98.1 check --workspace --locked` and `cargo +1.98.1 test --workspace --locked`; run the full locked suite, format, Clippy, and metadata on `1.100.0`.
+- All six direct OXC crates resolve to exact `0.160.0`; Cargo.lock changed only within the OXC dependency closure and `oxc_index 5.0.0`.
+- All six `0.160.0` package records are non-yanked and declare Rust `1.98.0`; the safe workspace MSRV is `1.98.1` because `1.98.0` has a documented vtable bug.
+- The exact baseline identity vector failed on `StaticStringLiteral` after the dependency update (RED); adding that variant to the existing WTF-8 conversion restored all names, IDs, spans, and order (GREEN).
+- [x] 2.4 Set workspace MSRV to `1.98.1` in `Cargo.toml`; synchronize operational pins to `1.100.0` in `rust-toolchain.toml`, CI/release workflows, Docker, release scripts, tests, README, and `.agents/sdd/config.yaml`. Audit all eight workflows; verify the Docker builder's immutable digest, keep `scripts/package_release.py` generic, and confirm release provenance records `1.100.0`.
+- [x] 2.5 Document the MSRV/build-toolchain split and first-release announcement requirement. Run `cargo +1.98.1 check --workspace --locked` and `cargo +1.98.1 test --workspace --locked`; run the full locked suite, format, Clippy, and metadata on `1.100.0`.
 
 ## Slice 3: Full contract, schema, and distribution verification
 
-- [ ] 3.1 Run `cargo +1.100.0 test --workspace --locked`, `cargo +1.100.0 check --workspace --locked`, `cargo +1.100.0 fmt --all -- --check`, and `cargo +1.100.0 clippy --workspace --all-targets --locked -- -D warnings`; run `cargo +1.98.1 check --workspace --locked` separately for the consumer MSRV gate.
-- [ ] 3.2 Verify schemas/generated contracts with `cargo +1.100.0 test -p codegauge-model --test schemas --locked` and `cargo +1.100.0 test -p codegauge-conformance --locked`; run `python3 tests/bootstrap_checks.py`, `python3 tests/readme_checks.py`, `python3 tests/distribution_checks.py`, and `python3 -m pytest -q tests/*_tests.py` (including release-provenance and recovery tests).
-- [ ] 3.3 From `npm/codegauge`, run `npm ci --ignore-scripts --no-audit --no-fund`, `npm test`, and `npm run pack:dry-run`; verify release-provenance tests preserve digest enforcement, manifest/toolchain agreement, and distribution checks without publication.
-- [ ] 3.4 Review `Cargo.lock` and active declarations: only the six OXC crates/required closure change; no active OXC `0.158.0`, Rust `1.97.1`, or MSRV `1.98.0`. Confirm delta scenarios and schema/golden outputs, IDs, metrics, correlation, evidence, and exit behavior. Preserve canonical specs/archives; update the change state only through SDD phase transitions. Do not release, tag, publish, or merge.
+- [x] 3.1 Run `cargo +1.100.0 test --workspace --locked`, `cargo +1.100.0 check --workspace --locked`, `cargo +1.100.0 fmt --all -- --check`, and `cargo +1.100.0 clippy --workspace --all-targets --locked -- -D warnings`; run `cargo +1.98.1 check --workspace --locked` separately for the consumer MSRV gate.
+- [x] 3.2 Verify schemas/generated contracts with `cargo +1.100.0 test -p codegauge-model --test schemas --locked` and `cargo +1.100.0 test -p codegauge-conformance --locked`; run `python3 tests/bootstrap_checks.py`, `python3 tests/readme_checks.py`, `python3 tests/distribution_checks.py`, and `python3 -m pytest -q tests/*_tests.py` (including release-provenance and recovery tests).
+- [x] 3.3 From `npm/codegauge`, run `npm ci --ignore-scripts --no-audit --no-fund`, `npm test`, and `npm run pack:dry-run`; verify release-provenance tests preserve digest enforcement, manifest/toolchain agreement, and distribution checks without publication.
+- [x] 3.4 Review `Cargo.lock` and active declarations: only the six OXC crates/required closure change; no active OXC `0.158.0`, Rust `1.97.1`, or MSRV `1.98.0`. Confirm delta scenarios and schema/golden outputs, IDs, metrics, correlation, evidence, and exit behavior. Preserve canonical specs/archives; update the change state only through SDD phase transitions. Do not release, tag, publish, or merge.
 
 ### Slice 3 Evidence
 
