@@ -43,6 +43,7 @@ Define the versioned CLI contract, provide a working direct-consumer example, an
 - The CLI requires explicit `--profile` and `--input role=path` arguments. `PARTIAL` and `INCOMPATIBLE_MEASUREMENTS` both use exit `6`; consumers must inspect the result schema and `analysis.status`.
 - Existing fixtures and tests provide JaCoCo `COMPLETE` / result v1 and Istanbul `PARTIAL` / result v2 with structured omissions and per-input SHA-256 provenance; timestamp is the only nondeterministic result field.
 - GitHub release/tag queries returned empty lists and npm returned 404 for the wrapper and six platform packages; crates.io availability is unverified due API `403`.
+- Stack #120 layers 1 (`docs/agent-harness-discovery-proposal`, PR #119) and 2 (`docs/agent-harness-contract-design`, PR #120) are draft and passed hosted checks on their initial heads. No merge occurred; recheck current heads after the RPI update.
 - Engram is unavailable in this session; do not claim a memory mirror.
 
 ## Status
@@ -51,4 +52,4 @@ Working
 
 ## Next Action
 
-Layer 1 records the integration RPI task, exploration, and proposal. Continue with the delta spec, design, and vertical-slice tasks in layer 2; no source or Agent Harness edits belong in layer 1.
+Layer 2 is draft PR #120 with passing initial hosted checks. Continue with the CodeGauge README/smoke/CI implementation in layer 3; do not modify Agent Harness or add MCP.
