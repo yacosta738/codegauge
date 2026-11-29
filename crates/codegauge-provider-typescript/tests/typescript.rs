@@ -83,6 +83,34 @@ fn property_key_callables_keep_baseline_names_and_spans() {
 }
 
 #[test]
+fn class_method_keys_encode_replacement_characters_only_with_lone_surrogates() {
+    let cases = [
+        (
+            r#""\uFFFD\uD800x\uDFFF�""#,
+            "\u{fffd}fffd\u{fffd}d800x\u{fffd}dfff\u{fffd}fffd",
+        ),
+        (
+            r#""\uD83D\uDE00\uFFFD\uDC00""#,
+            "\u{1f600}\u{fffd}fffd\u{fffd}dc00",
+        ),
+        (r#""\uD83D\uDE00\uFFFD""#, "\u{1f600}\u{fffd}"),
+    ];
+
+    for (key, expected_name) in cases {
+        let source = format!("class Example {{ {key}() {{}} }}");
+        let allocator = Allocator::default();
+        let parsed = parse_source(&allocator, &source, SourceType::ts()).expect("valid TypeScript");
+        let callables = collect_callables(&parsed, "src/keys.ts");
+
+        assert_eq!(callables.len(), 1, "class method with key {key}");
+        assert_eq!(
+            callables[0].name, expected_name,
+            "class method with key {key}"
+        );
+    }
+}
+
+#[test]
 fn parse_source_rejects_syntax_errors_with_diagnostics() {
     let allocator = Allocator::default();
     let error = parse_source(&allocator, "function {", SourceType::ts())
