@@ -44,6 +44,7 @@ Upgrade all six OXC crates atomically to `0.160.0`, preserve TypeScript and publ
 - No public GitHub release or tags and no public npm package were found; GHCR remains unverified. This reduces known downstream risk but does not remove the need to document the MSRV change for the first public release.
 - Preserve pre-existing untracked paths; do not merge or publish.
 - Bottom Stack draft PR [#112](https://github.com/yacosta738/codegauge/pull/112) contains only the RPI task, OXC exploration, and proposal. Current head `7107c38` passed hosted run `46295232466`: Rust/contract quality and npm wrapper jobs on Ubuntu and macOS.
+- Stack #114 links draft PR #112 and layer-2 draft PR #113 with correct parent/base relationships. PR #113 hosted run `46296269107` passed Rust/contract quality and npm wrapper jobs on Ubuntu and macOS; no rebase was required and no merge occurred.
 
 ## Status
 
@@ -51,4 +52,4 @@ Working
 
 ## Next Action
 
-Layer 2 adds the delta spec, design, and implementation tasks; keep toolchain/OXC edits pending until their implementation layer.
+Layer 2 is draft PR #113 with passing hosted checks. Continue with the OXC/provider and toolchain implementation in layer 3; no merge is authorized.
