@@ -1,0 +1,5 @@
+change: agent-harness-cli-integration
+current_phase: propose
+completed: [explore, propose]
+next: spec
+updated: 2026-11-28
