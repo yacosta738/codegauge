@@ -41,6 +41,59 @@ const object = {
 "#;
 
 #[test]
+fn property_key_callables_keep_baseline_names_and_spans() {
+    let source = r#"const object = { plain() {}, "string-key"() {}, [computed]() {}, "lone\uD800"() {}, "mixed\uD800\uFFFD"() {} };"#;
+    let allocator = Allocator::default();
+    let parsed = parse_source(&allocator, source, SourceType::ts()).expect("valid TypeScript");
+    let callables = collect_callables(&parsed, "src/keys.ts");
+    let identities = callables
+        .iter()
+        .map(|callable| (callable.name.clone(), callable.id()))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        identities,
+        vec![
+            (
+                "plain".to_owned(),
+                "typescript:src/keys.ts#plain@17-27".to_owned()
+            ),
+            (
+                "string-key".to_owned(),
+                "typescript:src/keys.ts#string-key@29-46".to_owned()
+            ),
+            (
+                "<computed>".to_owned(),
+                "typescript:src/keys.ts#<computed>@48-63".to_owned()
+            ),
+            (
+                "lone\u{fffd}d800".to_owned(),
+                "typescript:src/keys.ts#lone\u{fffd}d800@65-82".to_owned()
+            ),
+            (
+                "mixed\u{fffd}d800\u{fffd}".to_owned(),
+                "typescript:src/keys.ts#mixed\u{fffd}d800\u{fffd}@84-108".to_owned()
+            )
+        ]
+    );
+}
+
+#[test]
+fn parse_source_rejects_syntax_errors_with_diagnostics() {
+    let allocator = Allocator::default();
+    let error = parse_source(&allocator, "function {", SourceType::ts())
+        .err()
+        .expect("invalid source must be rejected");
+
+    assert!(!error.diagnostics().is_empty());
+    assert!(
+        error
+            .to_string()
+            .starts_with("TypeScript source parsing failed")
+    );
+}
+
+#[test]
 fn discovers_callable_kinds_with_normalized_paths_and_unique_span_ids() {
     let allocator = Allocator::default();
     let parsed = parse_source(&allocator, SOURCE, SourceType::ts()).expect("valid TypeScript");

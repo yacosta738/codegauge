@@ -58,12 +58,31 @@ fn code(s:&str)->String{serde_json::from_str::<Value>(s).unwrap()["code"].as_str
     assert_eq!(value["analysis"]["evidence"]["excluded"],0);
     let omissions=value["analysis"]["evidence"]["omissions"].as_array().unwrap();
     assert_eq!(omissions.len(),2);
-    assert!(omissions[0]["symbol_id"].as_str().unwrap().contains("#empty@"));
+    assert_eq!(omissions[0]["symbol_id"],"typescript:fixtures/typescript/vitest/src/covered.ts#empty@55-80");
     assert_eq!(omissions[0]["reason"],"no-owned-statements");
-    assert!(omissions[1]["symbol_id"].as_str().unwrap().contains("#omitted@"));
+    assert_eq!(omissions[1]["symbol_id"],"typescript:fixtures/typescript/vitest/src/omitted.ts#omitted@7-49");
     assert_eq!(omissions[1]["reason"],"coverage-file-missing");
     assert!(omissions[0]["symbol_id"].as_str().unwrap()<omissions[1]["symbol_id"].as_str().unwrap());
-    assert!(value["symbols"].as_array().unwrap()[0]["symbol"]["id"].as_str().unwrap().contains("#covered@"));
+    assert_eq!(value["analysis"]["evidence"]["expected"].as_u64().unwrap(),value["analysis"]["evidence"]["measured"].as_u64().unwrap()+value["analysis"]["evidence"]["omitted"].as_u64().unwrap()+value["analysis"]["evidence"]["excluded"].as_u64().unwrap());
+    assert_eq!(value["symbols"].as_array().unwrap()[0]["symbol"]["id"],"typescript:fixtures/typescript/vitest/src/covered.ts#covered@7-47");
+  }
+
+  #[test]fn typescript_malformed_source_remains_invalid_input(){
+    let root=std::env::temp_dir().join(format!("codegauge-typescript-invalid-{}",SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("invalid.ts"),"function {\n").unwrap();
+    let coverage=serde_json::json!({"path":"invalid.ts","statementMap":{},"s":{}});
+    std::fs::write(root.join("coverage.json"),serde_json::to_vec(&coverage).unwrap()).unwrap();
+    let output=Command::new(std::env::var("CARGO_BIN_EXE_codegauge").unwrap())
+      .args(["analyze","--profile","typescript-oxc-istanbul-v2","--input","coverage=coverage.json","--input","source=invalid.ts","--format","json"])
+      .current_dir(&root)
+      .output()
+      .unwrap();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(output.status.code().unwrap(),5);
+    let value:Value=serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["schema"],"codegauge-error/v1");
+    assert_eq!(value["code"],"INVALID_INPUT");
   }
 
   #[test]fn typescript_zero_measured_callables_remain_partial_without_crap_summary(){
