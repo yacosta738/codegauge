@@ -1,5 +1,5 @@
 change: agent-harness-cli-integration
-current_phase: tasks
-completed: [explore, propose, spec, design, tasks]
-next: apply
+current_phase: qa
+completed: [explore, propose, spec, design, tasks, apply, verify, qa]
+next: archive
 updated: 2026-11-28
