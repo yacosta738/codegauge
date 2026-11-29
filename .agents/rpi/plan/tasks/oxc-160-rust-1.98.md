@@ -53,6 +53,7 @@ Upgrade all six OXC crates atomically to `0.160.0`, preserve TypeScript and publ
   `codegauge-provider-jacoco` and `codegauge-provider-typescript` dependencies in conformance.
 - No public GitHub release or tags and no public npm package were found; GHCR remains unverified. This reduces known downstream risk but does not remove the need to document the MSRV change for the first public release.
 - Preserve pre-existing untracked paths; do not merge or publish.
+- Bottom Stack draft PR [#112](https://github.com/yacosta738/codegauge/pull/112) contains only the RPI task, OXC exploration, and proposal. Hosted CI run `46294743180` passed Rust/contract quality and npm wrapper jobs on Ubuntu and macOS.
 
 ## Status
 
@@ -60,4 +61,4 @@ Working
 
 ## Next Action
 
-Layer 1 records the RPI work unit, exploration, and proposal. Continue with the delta spec, design, and vertical-slice tasks in layer 2; no source or toolchain edits are part of this layer.
+Layer 1 is draft PR #112 with passing hosted checks. Continue with the delta spec, design, and vertical-slice tasks in layer 2; no source or toolchain edits are part of this layer.
