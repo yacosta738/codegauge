@@ -43,9 +43,8 @@ Define the versioned CLI contract, provide a working direct-consumer example, an
 - The CLI requires explicit `--profile` and `--input role=path` arguments. `PARTIAL` and `INCOMPATIBLE_MEASUREMENTS` both use exit `6`; consumers must inspect the result schema and `analysis.status`.
 - Existing fixtures and tests provide JaCoCo `COMPLETE` / result v1 and Istanbul `PARTIAL` / result v2 with structured omissions and per-input SHA-256 provenance; timestamp is the only nondeterministic result field.
 - GitHub release/tag queries returned empty lists and npm returned 404 for the wrapper and six platform packages; crates.io availability is unverified due API `403`.
-- Stack layer 3 draft PR #121 implements the README, offline smoke test, and CI step; hosted run `46313458169` passed Rust/contract quality and npm wrappers on Ubuntu/macOS. PRs #119–#121 are linked with correct bases; no merge occurred.
-- Stack #120 layers 1 (`docs/agent-harness-discovery-proposal`, PR #119) and 2 (`docs/agent-harness-contract-design`, PR #120) are draft and passed hosted checks on their initial heads. No merge occurred; recheck current heads after the RPI update.
-- Stack layer 3 draft PR [#121](https://github.com/yacosta738/codegauge/pull/121) adds the local CLI example/smoke/CI. Hosted run `46313214754` passed Rust/contract quality and npm wrappers on Ubuntu and macOS; no merge occurred.
+- Stack layer 3 draft PR [#121](https://github.com/yacosta738/codegauge/pull/121) implements the README, offline smoke test, and CI step; hosted run `46313458169` passed Rust/contract quality and npm wrappers on Ubuntu/macOS. PRs #119–#121 are linked with correct bases; no merge occurred.
+- Stack layers 1 and 2 (PRs #119 and #120) are draft and passed hosted checks on their initial heads. No merge occurred; recheck current heads after the RPI update.
 - Engram is unavailable in this session; do not claim a memory mirror.
 
 ## Status
@@ -54,4 +53,4 @@ Working
 
 ## Next Action
 
-Create layer 4 verification/QA evidence and a final Stack draft PR; do not modify Agent Harness, add MCP, or merge without authorization.
+Layer 4 verification/QA evidence is complete. Create its draft PR on top of PR #121, verify hosted checks, and keep all Stack layers unmerged until explicit authorization.
