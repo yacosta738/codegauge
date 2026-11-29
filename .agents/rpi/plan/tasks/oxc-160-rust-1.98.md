@@ -19,8 +19,8 @@ Upgrade all six OXC crates atomically to `0.160.0`, preserve TypeScript and publ
 
 - [x] **RPI-009.1 — Audit version declarations.** Located every MSRV/build-toolchain declaration, classified active pins vs historical archives, and confirmed baseline OXC `0.158.0` / Rust `1.97.1`.
 - [x] **RPI-009.2 — Characterize the provider contract.** Added and passed exact baseline identities for string/numeric/bigint/computed keys and mixed surrogate-pair forms on OXC `0.158.0` before dependency edits.
-- [x] **RPI-009.3 — Migrate OXC in lockstep.** Updated all six pins and the lock closure to `0.160.0`; fixed the `StaticStringLiteral` path without changing baseline IDs. The exact test was RED on the candidate before this adapter and GREEN after. Provider 20/20 and conformance 12/12 passed on `1.100.0`.
-- [x] **RPI-009.4 — Synchronize toolchain metadata.** Set MSRV `1.98.1`; set reproducible CI/release/Docker builds to `1.100.0`; update scripts/tests/docs and add an explicit MSRV verification job.
+- [ ] **RPI-009.3 — Migrate OXC in lockstep.** Upgrade all six exact crates to `0.160.0`; adapt `StaticStringLiteral` and preserve baseline IDs, metrics, and conformance behavior.
+- [ ] **RPI-009.4 — Synchronize toolchain metadata.** Set MSRV `1.98.1`; set reproducible CI/release/Docker builds to `1.100.0`; update scripts/tests/docs and add an explicit MSRV verification job.
 - [ ] **RPI-009.5 — Verify and deliver.** Run MSRV checks on `1.98.1`, full workspace tests/format/Clippy on `1.100.0`, schema/conformance/Python/npm/distribution checks, and compare the lockfile. Deliver a focused issue-linked PR; do not merge or publish.
 
 ## Acceptance Criteria
