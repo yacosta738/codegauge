@@ -3,67 +3,95 @@
 ## Identity
 
 - Change: `codegauge-oxc-migration`
+- Scope: Narrow OXC callable-identity follow-up on base `99fa1d0`
 - Mode: openspec
 - QA phase: Independent acceptance QA; senior-dev fallback because the dedicated `sdd-qa` agent was unavailable
-- Date: 2026-11-28
+- Date: 2026-11-29
 
 ## Sources of Truth
 
 - Proposal: `.agents/sdd/changes/codegauge-oxc-migration/proposal.md`
-- Specifications: `.agents/sdd/changes/codegauge-oxc-migration/specs/typescript-oxc-jvm-jacoco/spec.md`; canonical behavior references the existing TypeScript OXC/JVM/Jacoco spec
+- Delta specification: `.agents/sdd/changes/codegauge-oxc-migration/specs/typescript-oxc-jvm-jacoco/spec.md`
+- Canonical specification: `.agents/sdd/specs/typescript-oxc-jvm-jacoco/spec.md`
 - Design: `.agents/sdd/changes/codegauge-oxc-migration/design.md`
-- Tasks: `.agents/sdd/changes/codegauge-oxc-migration/tasks.md`
-- Technical verification: `.agents/sdd/changes/codegauge-oxc-migration/verify-report.md` (PASS WITH WARNINGS)
-- State and config: `.agents/sdd/changes/codegauge-oxc-migration/state.yaml`; `.agents/sdd/config.yaml`
-- Implementation diff: `Cargo.toml`, `Cargo.lock`, TypeScript provider parser/callable source and tests, and CLI tests
+- Tasks and recorded baseline identity: `.agents/sdd/changes/codegauge-oxc-migration/tasks.md`
+- Technical verification: `.agents/sdd/changes/codegauge-oxc-migration/verify-report.md` (`PASS WITH WARNINGS`)
+- State: `.agents/sdd/changes/codegauge-oxc-migration/state.yaml` (`current_phase: verify`, `next: qa`)
+- QA configuration: `.agents/sdd/config.yaml`
+- Inspected product diff from base `99fa1d0`: `crates/codegauge-provider-typescript/src/callable.rs` and `crates/codegauge-provider-typescript/tests/typescript.rs`
 
 ## Target and Environment
 
-- Target: Local CodeGauge CLI and TypeScript OXC provider; Vitest Istanbul coverage fixture and TypeScript sources
-- Environment: macOS; `rustc 1.97.1 (8bab26f4f 2026-07-14)` and `cargo 1.97.1 (c980f4866 2026-06-30)`; locked workspace dependencies
-- Credentials/permissions: No external credentials required; local test and CLI execution available
-- Limitations: Manual `fallback` execution was used. No `.agents/sdd/quality-runner.json` or deterministic quality-runner enforcement is available. Full-workspace tests, formatting, Clippy, and compiler checks were not repeated because `verify-report.md` records those completed checks; this QA run used the requested focused suites.
+- Target: Local TypeScript OXC provider and CodeGauge CLI.
+- Environment: macOS; Cargo `+1.97.1`, locked dependencies, and `CARGO_TARGET_DIR=/Users/acosta/Dev/agent-swarm/codegauge/target` for executed commands.
+- Credentials/permissions: No external credentials required; local tests and CLI execution were available.
+- Limitations: Manual `fallback` execution was used. `.agents/sdd/quality-runner.json` is absent, so deterministic runner enforcement is unavailable. This QA reran the requested focused suites and CLI commands; workspace tests, format, Clippy, compiler check, metadata, and Python checks were not repeated because the updated `verify-report.md` records fresh passing results after the fix.
+- State handling: `state.yaml` remains at `current_phase: verify`, `next: qa`; this QA changed only this report and does not advance phase state.
+
+## Focused Runtime Evidence
+
+Focused test command (one invocation):
+
+```text
+CARGO_TARGET_DIR=/Users/acosta/Dev/agent-swarm/codegauge/target cargo +1.97.1 test --locked -p codegauge-provider-typescript -p codegauge-cli -p codegauge-conformance --quiet
+```
+
+Exit code: `0`. Results: 40 passed, 0 failed — CLI 10; conformance 12; provider 18 (API probe 1, provider 3, TypeScript 14). Cargo also reported zero-test harnesses, all successful.
+
+Direct CLI commands (two invocations):
+
+```text
+CARGO_TARGET_DIR=/Users/acosta/Dev/agent-swarm/codegauge/target cargo +1.97.1 run --quiet --locked -p codegauge-cli -- profiles
+CARGO_TARGET_DIR=/Users/acosta/Dev/agent-swarm/codegauge/target cargo +1.97.1 run --quiet --locked -p codegauge-cli -- version
+```
+
+Both exited `0`. Exact output, in command order:
+
+```text
+jvm-jacoco-v1
+typescript-oxc-istanbul-v2
+codegauge 0.3.0
+```
+
+Identity evidence: `property_key_callables_keep_baseline_names_and_spans` asserts complete candidate IDs and spans. The mixed key is `typescript:src/keys.ts#mixed\u{fffd}d800\u{fffd}fffd@84-108`; each `\u{fffd}` denotes a U+FFFD scalar, and the trailing literal `fffd` is retained. The standalone key is `typescript:src/keys.ts#replacement\u{fffd}@110-134`. `tasks.md` records the same mixed identity from the OXC `0.147.0` baseline; the baseline executable was not rerun in this QA pass.
+
+The inspected `callable.rs` condition calls `has_lone_surrogate()` once for the property key. When a decoded scalar is U+FFFD and that flag is true, the adapter appends U+FFFD followed by literal `fffd`; otherwise it preserves the scalar. Non-scalar WTF-8 units are encoded as U+FFFD plus their four-digit code unit. The diff from `99fa1d0` is limited in product code to this adapter and its provider regression assertions; no CLI, parser, dependency, or conformance code changed in this follow-up.
 
 ## Capability Inventory
 
 | Capability | Availability | Selected? | Rationale / rejection reason |
 |---|---|---|---|
-| Locked Cargo acceptance tests | available | selected | Executable provider, CLI, and conformance suites directly exercise the changed Rust behavior. |
-| CodeGauge CLI | available | selected | Direct `profiles` and `version` commands validate user-visible output. |
-| Cargo dependency tree and manifest inspection | available | selected | Confirms exact OXC pins, resolved versions, and Rust declarations. |
-| Deterministic SDD quality runner | unavailable | not selected | No `.agents/sdd/quality-runner.json`; manual fallback does not provide deterministic runner enforcement. |
-| Browser, responsive, or accessibility checks | rejected | not applicable | The target is a local Rust CLI/provider with no browser interface. |
-| Remote API or credentialed checks | rejected | not applicable | The acceptance target and fixtures are local; no remote service is required. |
+| Locked Cargo provider, CLI, and conformance tests | available | selected | Executable tests directly cover the candidate behavior and adjacent contract regressions. |
+| CodeGauge CLI | available | selected | `profiles` and `version` provide direct operator-visible output. |
+| Provider diff and exact identity assertions | available | selected | Used to trace the acceptance vector and confirm the adapter condition; runtime assertions provide the pass evidence. |
+| Technical verification report | available | selected | Provides the recorded post-fix workspace, format, Clippy, check, metadata, and Python validation evidence. |
+| Deterministic SDD quality runner | unavailable | not selected | `.agents/sdd/quality-runner.json` does not exist; manual `fallback` cannot claim deterministic enforcement. |
+| Browser, responsive, and accessibility checks | rejected | not applicable | The target is a Rust provider and CLI with no browser interface. |
+| Remote API or credentialed checks | rejected | not applicable | The tested target and commands are local and require no remote service. |
 
 ## Scenario Matrix
 
 | ID | Capability | Acceptance scenario | Result | Evidence or reason |
 |---|---|---|---|---|
-| A01 | Manifest and Cargo dependency tree | All six direct OXC crates resolve together at exact `0.158.0`. | PASS | `Cargo.toml` pins `oxc_allocator`, `oxc_ast`, `oxc_ast_visit`, `oxc_parser`, `oxc_span`, and `oxc_syntax` to `=0.158.0`. `cargo +1.97.1 tree --locked -p codegauge-provider-typescript --depth 1` lists each at `0.158.0`. `tasks.md` records candidate registry metadata as non-yanked with `rust_version=1.97.0`. |
-| A02 | Lockfile review and technical verification evidence | Candidate lock resolution includes OXC-required changes without unrelated resolution drift. | PASS | Reviewed the `Cargo.lock` implementation diff. `verify-report.md` records the baseline/candidate comparison and reports changes limited to the OXC family and required edges, including the `dragonbox_ecma`/`owo-colors` removals and `zmij_ecma` addition. |
-| A03 | Toolchain inspection and Cargo execution | Rust toolchain and workspace MSRV remain `1.97.1`. | PASS | `rust-toolchain.toml` sets `channel = "1.97.1"`; `Cargo.toml` sets workspace `rust-version = "1.97.1"`; the focused test and CLI commands ran with `+1.97.1`. |
-| A04 | Provider tests | Fatal/malformed TypeScript is rejected as a parse error with diagnostics and the existing display prefix. | PASS | `parse_source_rejects_syntax_errors_with_diagnostics` passed in `cargo +1.97.1 test --locked -p codegauge-provider-typescript -p codegauge-cli -p codegauge-conformance`. |
-| A05 | CLI integration test | Fatal source input remains `INVALID_INPUT`, uses `codegauge-error/v1`, and exits `5`, not a partial result. | PASS | `typescript_malformed_source_remains_invalid_input` passed; assertions cover exit code `5`, error schema, and error code. |
-| A06 | Direct CLI execution | `profiles` and `version` retain their exact user-visible output. | PASS | `cargo +1.97.1 run --locked -p codegauge-cli -- profiles` printed `jvm-jacoco-v1` and `typescript-oxc-istanbul-v2`; `version` printed `codegauge 0.3.0`. Both commands exited `0`. |
-| A07 | Provider tests and implementation diff | Callable kinds, names, UTF-8 byte spans, deterministic order, and property-key identities remain stable, including a mixed lone-surrogate/U+FFFD key. | PASS | `property_key_name` adapts OXC WTF-8 characters by preserving Unicode scalars and encoding lone surrogates as U+FFFD plus the four-digit code unit. `discovers_callable_kinds_with_normalized_paths_and_unique_span_ids`, `callable_spans_are_utf8_byte_ranges`, and `property_key_callables_keep_baseline_names_and_spans` passed. The mixed key identity is `typescript:src/keys.ts#mixed\u{fffd}d800\u{fffd}@84-108`; the real U+FFFD scalars remain unchanged. |
-| A08 | Provider tests | Classic McCabe complexity rules and nested-callable boundaries remain stable. | PASS | `calculates_classic_mccabe_and_excludes_nested_callable_bodies` passed. |
-| A09 | Provider and conformance tests | Istanbul statement correlation, normalized paths, UTF-16-column to UTF-8-span mapping, deepest ownership, and statement-only measurement remain stable. | PASS | `parses_istanbul_statement_counts_without_using_function_or_branch_hits`, `assigns_nested_statements_to_the_deepest_callable_only`, `correlates_normalized_paths_and_requires_one_to_one_matches`, `correlates_istanbul_utf16_columns_to_oxc_utf8_byte_spans`, and the TypeScript conformance vectors passed. |
-| A10 | CLI integration test | Both omission reasons use their exact IDs and bytewise order; evidence remains `expected=3`, `measured=1`, `omitted=2`, `excluded=0`. | PASS | `typescript_missing_evidence_is_partial_with_machine_readable_reasons` passed against the checked-in normalized Vitest fixture. It asserts `typescript:fixtures/typescript/vitest/src/covered.ts#empty@55-80` (`no-owned-statements`) followed by `typescript:fixtures/typescript/vitest/src/omitted.ts#omitted@7-49` (`coverage-file-missing`) and the evidence arithmetic. |
-| A11 | Conformance tests | Result schema, TypeScript golden output, and reordered-input determinism remain stable. | PASS | `typescript_vector_emits_role_provenance_and_stable_golden`, `golden_order_summary_digest_and_numbers_are_stable_except_timestamp`, and `typescript_reordered_inputs_are_timestamp_masked_identical` passed. |
-| A12 | CLI and conformance tests | Existing CLI outcome and schema behavior remains stable. | PASS | The focused CLI suite passed its supported-profile, invalid-input, missing-input, unsupported-profile, partial-result, and output tests; conformance schema and golden tests passed. |
+| A01 | Provider regression test | A mixed key containing a lone surrogate and genuine U+FFFD retains the baseline identity and byte span. | PASS | `property_key_callables_keep_baseline_names_and_spans` passed; exact ID is `typescript:src/keys.ts#mixed\u{fffd}d800\u{fffd}fffd@84-108`, span `84-108`. The recorded OXC `0.147.0` baseline matches. |
+| A02 | Provider regression test | A standalone U+FFFD key remains unchanged when no lone surrogate is present. | PASS | The same test passed with exact ID `typescript:src/keys.ts#replacement\u{fffd}@110-134`, span `110-134`. |
+| A03 | Focused Cargo suites | Provider, CLI, and conformance behavior remains passing on the candidate. | PASS | The requested command exited `0`: 40 passed, 0 failed (CLI 10; conformance 12; provider 18). |
+| A04 | Direct CLI execution | The CLI reports the existing profile list. | PASS | `profiles` exited `0` and printed `jvm-jacoco-v1` and `typescript-oxc-istanbul-v2`. |
+| A05 | Direct CLI execution | The CLI reports its version. | PASS | `version` exited `0` and printed `codegauge 0.3.0`. |
+| A06 | Focused CLI integration tests | Fatal/malformed TypeScript remains invalid input, not a partial result. | PASS | The focused CLI suite passed; the technical verification identifies `typescript_malformed_source_remains_invalid_input` and records error code `INVALID_INPUT`, schema `codegauge-error/v1`, and exit code `5`. |
 
 ## Untested Scope
 
-- Scope: The separate pre-existing untracked `fixtures/typescript/vitest/coverage/coverage-final.json` generated output with absolute paths was not independently replayed through the CLI.
-- Reason: Acceptance exercised the checked-in normalized Vitest `coverage-final.json` through the CLI omission scenario, and the user requested a direct CLI check for `profiles`/`version` or the Vitest result; direct `profiles` and `version` checks were run. The separate generated file was preserved and not modified.
-- Re-run prerequisite: None for the specified acceptance scenarios. If raw generated-output ingestion is separately required, run a read-only CLI analysis using that file and matching declared source paths.
+- Scope: Re-execution of the isolated OXC `0.147.0` baseline identity and the full workspace/format/Clippy/compiler/metadata/Python verification set.
+- Reason: This QA reran the requested candidate acceptance suites and CLI commands only. Baseline identity evidence is recorded in `tasks.md`; the updated `verify-report.md` records fresh passing results for the broader checks after the fix.
+- Re-run prerequisite: None for this narrow acceptance rerun. Re-run those checks if the recorded baseline or verification evidence changes.
 
 ## Findings
 
 | ID | Severity | Scenario / location | Evidence | Status |
 |---|---|---|---|---|
-| Q1 | P3 | Deterministic quality-runner enforcement | No `.agents/sdd/quality-runner.json` exists; manual `fallback` execution was used. Focused commands passed, but runner enforcement is unavailable. | Non-blocking warning |
-| Q2 | P3 | Separate generated Vitest coverage output | `fixtures/typescript/vitest/coverage/coverage-final.json` is pre-existing and untracked; it was not independently replayed and was left untouched. The normalized checked-in coverage fixture passed through the CLI test. | Non-blocking limitation |
+| Q1 | P3 | Deterministic quality-runner enforcement | `.agents/sdd/quality-runner.json` is absent; direct manual commands were used. | Non-blocking warning |
+| Q2 | P3 | Broader verification not repeated in this QA pass | The updated `verify-report.md` records passing post-fix workspace tests, formatting, Clippy, compiler check, metadata, and Python checks; this pass ran only the requested focused suites and CLI commands. | Non-blocking limitation |
 
 ## Verdict
 
@@ -71,12 +99,13 @@
 
 ### Rationale
 
-All specified acceptance scenarios have auditable evidence. The focused provider, CLI, and conformance suites provide executable evidence for the behavior scenarios and passed 40 tests with no failures; dependency, lockfile, and toolchain scenarios also have direct manifest, tree, and environment evidence. Direct CLI profile/version output and all six locked OXC resolutions were confirmed. The warnings are limited to absent deterministic runner enforcement and the separate generated coverage artifact not being independently replayed; neither is an observed implementation failure.
+All in-scope acceptance scenarios passed with observable evidence. The exact candidate mixed and standalone identities match the specified baseline behavior, the focused command passed all 40 tests, and both direct CLI commands exited `0` with the expected output. The recorded baseline and broad verification evidence remain in `tasks.md` and `verify-report.md`; the non-blocking warnings are the unavailable deterministic runner and the deliberate decision not to repeat the broader verification set during this QA rerun. No acceptance behavior failure was observed.
 
 ## Limitations and Handoff
 
 - QA does not fix code.
-- Product acceptance is supported by the local CLI/provider target and observable test/CLI evidence; no remote or browser behavior is claimed.
+- Product acceptance is supported by local provider tests and direct CLI execution; no remote or browser behavior is claimed.
 - Manual `fallback` execution was used; deterministic runner enforcement is not claimed.
-- The pre-existing `.agents/rpi/plan/tasks/codegauge-p0-revival.md` and `fixtures/typescript/vitest/coverage/coverage-final.json` remain untouched. Existing implementation and migration changes remain intact.
-- Follow-up for implementation: None. The orchestrator may proceed with its state/phase handoff; do not infer a state-file update from this report.
+- No source, test, specification, task, verification, or state file was edited. Only this QA report was updated.
+- `state.yaml` remains `current_phase: verify`, `next: qa`; the orchestrator may advance state after consuming this report.
+- Follow-up for implementation: None. Recommend `sdd-archive` after the orchestrator records QA completion and confirms its archive gates.

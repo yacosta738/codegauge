@@ -68,10 +68,11 @@ The TypeScript provider MUST continue to discover functions, arrow functions, cl
 
 #### Scenario: Property-key identities remain stable
 
-- GIVEN valid source containing static, string, computed, or valid lone-surrogate property keys used by callable declarations
+- GIVEN valid source containing static, string, computed, or valid lone-surrogate property keys used by callable declarations, including `mixed\uD800\uFFFD` and standalone `replacement\uFFFD`
 - WHEN the provider discovers those callables
 - THEN the property-key names and complete callable identities remain consistent with the existing provider contract
-- AND a genuine U+FFFD scalar remains unchanged when it occurs in the same key as a lone surrogate
+- AND a U+FFFD scalar in a key containing a lone surrogate is encoded as replacement character plus literal `fffd`, matching OXC `0.147.0`
+- AND a standalone U+FFFD scalar remains unchanged when its key contains no lone surrogate
 
 ### Requirement: Complexity and nested-callable boundaries remain stable
 

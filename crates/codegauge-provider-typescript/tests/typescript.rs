@@ -42,7 +42,7 @@ const object = {
 
 #[test]
 fn property_key_callables_keep_baseline_names_and_spans() {
-    let source = r#"const object = { plain() {}, "string-key"() {}, [computed]() {}, "lone\uD800"() {}, "mixed\uD800\uFFFD"() {} };"#;
+    let source = r#"const object = { plain() {}, "string-key"() {}, [computed]() {}, "lone\uD800"() {}, "mixed\uD800\uFFFD"() {}, "replacement\uFFFD"() {} };"#;
     let allocator = Allocator::default();
     let parsed = parse_source(&allocator, source, SourceType::ts()).expect("valid TypeScript");
     let callables = collect_callables(&parsed, "src/keys.ts");
@@ -71,11 +71,43 @@ fn property_key_callables_keep_baseline_names_and_spans() {
                 "typescript:src/keys.ts#lone\u{fffd}d800@65-82".to_owned()
             ),
             (
-                "mixed\u{fffd}d800\u{fffd}".to_owned(),
-                "typescript:src/keys.ts#mixed\u{fffd}d800\u{fffd}@84-108".to_owned()
+                "mixed\u{fffd}d800\u{fffd}fffd".to_owned(),
+                "typescript:src/keys.ts#mixed\u{fffd}d800\u{fffd}fffd@84-108".to_owned()
+            ),
+            (
+                "replacement\u{fffd}".to_owned(),
+                "typescript:src/keys.ts#replacement\u{fffd}@110-134".to_owned()
             )
         ]
     );
+}
+
+#[test]
+fn class_method_keys_encode_replacement_characters_only_with_lone_surrogates() {
+    let cases = [
+        (
+            r#""\uFFFD\uD800x\uDFFF�""#,
+            "\u{fffd}fffd\u{fffd}d800x\u{fffd}dfff\u{fffd}fffd",
+        ),
+        (
+            r#""\uD83D\uDE00\uFFFD\uDC00""#,
+            "\u{1f600}\u{fffd}fffd\u{fffd}dc00",
+        ),
+        (r#""\uD83D\uDE00\uFFFD""#, "\u{1f600}\u{fffd}"),
+    ];
+
+    for (key, expected_name) in cases {
+        let source = format!("class Example {{ {key}() {{}} }}");
+        let allocator = Allocator::default();
+        let parsed = parse_source(&allocator, &source, SourceType::ts()).expect("valid TypeScript");
+        let callables = collect_callables(&parsed, "src/keys.ts");
+
+        assert_eq!(callables.len(), 1, "class method with key {key}");
+        assert_eq!(
+            callables[0].name, expected_name,
+            "class method with key {key}"
+        );
+    }
 }
 
 #[test]
