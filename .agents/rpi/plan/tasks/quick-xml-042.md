@@ -45,4 +45,4 @@ Working
 
 ## Next Action
 
-Apply the atomic dependency/API migration in Stack layer 3, then update the evidence in layer 4 after local verification. Do not merge any layer without explicit authorization.
+Create the final Stack layer with independent verification/QA reports and post-test state; then inspect all layer diffs before publishing. Do not merge any layer without explicit authorization.

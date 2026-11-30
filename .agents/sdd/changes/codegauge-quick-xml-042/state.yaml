@@ -1,5 +1,5 @@
 change: codegauge-quick-xml-042
-current_phase: tasks
-completed: [explore, propose, spec, design, tasks]
-next: apply
+current_phase: apply
+completed: [explore, propose, spec, design, tasks, apply]
+next: verify
 updated: 2026-11-28
