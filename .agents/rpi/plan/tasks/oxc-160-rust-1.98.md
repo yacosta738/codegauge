@@ -39,21 +39,12 @@ Upgrade all six OXC crates atomically to `0.160.0`, preserve TypeScript and publ
 - Current `main`: `337366753c98729b9cb499d47ea4b32309ce151b`, with the OXC 0.158 fix merged.
 - Crates.io metadata indicates OXC `0.160.0` requires Rust `1.98.0`; all six crates must move together.
 - Rust `1.98.0` has a documented trait-object-vtable miscompilation fixed in `1.98.1`. CodeGauge uses trait objects, so do not claim `1.98.0` as supported MSRV. Local Rust `1.100.0` was installed by rustup when queried.
-- RPI-009.4 completed: CI, release build/publish, Docker builder, provenance validators, tests,
-  README, and active SDD context now use MSRV `1.98.1` and build toolchain `1.100.0`. The Docker
-  builder keeps Alpine `3.21` and its verified immutable digest. The OXC source, lockfile pins, and
-  historical SDD archives were left unchanged.
-- Verification passed: `cargo +1.98.1 check --workspace --locked`,
-  `cargo +1.100.0 metadata --locked --format-version 1`,
-  `cargo +1.100.0 test --workspace --locked`,
-  `cargo +1.100.0 fmt --all -- --check`,
-  `cargo +1.100.0 clippy --workspace --all-targets --locked -- -D warnings`, the affected Python
-  checks, and `actionlint` across all eight workflows.
-- Cargo reported non-fatal warnings for unused `workspace.package.version` and the unused
-  `codegauge-provider-jacoco` and `codegauge-provider-typescript` dependencies in conformance.
+- A separate unpublished local snapshot contains the RPI-009.3/.4 OXC and toolchain implementation and passed local checks, but those changes are not in this Stack layer. The Stack task checkboxes remain pending until their implementation layer is reviewed.
+- On the local source snapshot, `cargo +1.98.1 check --workspace --locked`, `cargo +1.100.0 metadata --locked --format-version 1`, full tests, fmt, Clippy, affected Python checks, and `actionlint` across all eight workflows passed. Cargo emitted non-fatal warnings for an unused workspace version field and two conformance dependencies.
 - No public GitHub release or tags and no public npm package were found; GHCR remains unverified. This reduces known downstream risk but does not remove the need to document the MSRV change for the first public release.
 - Preserve pre-existing untracked paths; do not merge or publish.
-- Bottom Stack draft PR [#112](https://github.com/yacosta738/codegauge/pull/112) contains only the RPI task, OXC exploration, and proposal. Hosted CI run `46294743180` passed Rust/contract quality and npm wrapper jobs on Ubuntu and macOS.
+- Bottom Stack draft PR [#112](https://github.com/yacosta738/codegauge/pull/112) contains only the RPI task, OXC exploration, and proposal. Current head `7107c38` passed hosted run `46295232466`: Rust/contract quality and npm wrapper jobs on Ubuntu and macOS.
+- Stack #114 links draft PR #112 and layer-2 draft PR #113 with correct parent/base relationships. PR #113 hosted run `46296269107` passed Rust/contract quality and npm wrapper jobs on Ubuntu and macOS; no rebase was required and no merge occurred.
 
 ## Status
 
@@ -61,4 +52,4 @@ Working
 
 ## Next Action
 
-Layer 1 is draft PR #112 with passing hosted checks. Continue with the delta spec, design, and vertical-slice tasks in layer 2; no source or toolchain edits are part of this layer.
+Layer 2 is draft PR #113 with passing hosted checks. Continue with the OXC/provider and toolchain implementation in layer 3; no merge is authorized.
