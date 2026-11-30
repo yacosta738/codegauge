@@ -23,7 +23,7 @@ Chained PRs recommended: Yes; canonical strategy `github-stacked-prs`.
 | 1 | `main` | `main` | `docs/agent-harness-discovery-proposal` | RPI task, exploration, proposal, state (~285 lines) |
 | 2 | `main` | Layer 1 | `docs/agent-harness-contract-design` | Delta spec, design, tasks, state (~365 changed lines) |
 | 3 | `main` | Layer 2 | `feat/agent-harness-cli-smoke` | README example, smoke script, CI step (383 changed lines) |
-| 4 | `main` | Layer 3 | `docs/agent-harness-verification` | Verify/QA reports, final task/state evidence (260 changed lines) |
+| 4 | `main` | Layer 3 | `docs/agent-harness-verification` | Verify/QA reports, final task/state evidence (279 changed lines) |
 
 No Stack layer may be merged without separate explicit authorization.
 
