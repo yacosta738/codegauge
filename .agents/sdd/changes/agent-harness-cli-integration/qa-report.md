@@ -5,7 +5,7 @@
 - Change: `agent-harness-cli-integration`
 - Mode: openspec
 - QA phase: Independent acceptance QA; inline fallback because the dedicated `sdd-qa` agent was unavailable
-- Date: 2026-11-29
+- Date: 2026-11-30
 
 ## Sources of Truth
 
@@ -23,7 +23,7 @@
 - Target: Local `target/debug/codegauge` CLI, checked-in JaCoCo and Vitest fixtures, consumer README, and CI quality-job workflow.
 - Environment: macOS worktree; Python 3; local CodeGauge executable; `actionlint` available.
 - Credentials/permissions: No credentials or network access required. Local repository read/execute access was sufficient.
-- Limitations: No Agent Harness runtime was available or needed for this CodeGauge-side contract. The smoke test does not safely force an internal error (exit `10`). The recorded hosted CI run was not re-run or queried; its result is taken from `verify-report.md`.
+- Limitations: No Agent Harness runtime was available or needed for this CodeGauge-side contract. The smoke test does not safely force an internal error (exit `10`). The recorded hosted CI run was not re-run or queried; its result and PR head are taken from `verify-report.md`.
 
 ## Capability Inventory
 
@@ -32,7 +32,8 @@
 | Local CodeGauge CLI | available | selected | Observable result/error JSON, exit status, provenance, and stream behavior. |
 | Python standard-library smoke and README checks | available | selected | Required offline acceptance checks; both commands ran locally. |
 | `actionlint` | available | selected | Validates the target CI workflow; requested command ran locally. |
-| Hosted GitHub Actions run | available as recorded evidence | not selected for re-execution | `verify-report.md` records run `46313458169` as passing; no remote state was queried or changed. |
+| Hosted GitHub Actions run | available as recorded evidence | not selected for re-execution | `verify-report.md` records run `46381977435` passing all three jobs for PR #122 at head `1f1e110`; no remote state was queried or changed. |
+| Deterministic QA runner | unavailable | no; optional fallback used | No `.agents/sdd/quality-runner.json` or runner envelope is present; direct local checks are recorded, without deterministic runner enforcement. |
 | Browser/UI automation | rejected | no | The target is a CLI and documentation, not a browser interface. |
 | Registry/network or credentials | rejected | no | The integration is designed to use a local binary and checked-in fixtures offline. |
 
@@ -51,8 +52,8 @@
 | QA-09 | Local CLI + smoke | Keep identical-input repeated results stable while masking only `provenance.analysis_timestamp`. | PASS | Smoke repeats TypeScript analysis, requires exactly one timestamp match, and compares stdout after replacing only that value. All other output remains compared. |
 | QA-10 | README checks | Document explicit local binary setup, input roles, result/error schemas, exit meanings, exit-`6` ambiguity, stream separation, and provenance. | PASS | `python3 tests/readme_checks.py` printed `README CHECKS: PASS`; direct README inspection confirms these distinctions and that `PARTIAL` is not a pass. |
 | QA-11 | README checks | Show separate before/after analyses with the same binary/profile and leave comparison/policy to Agent Harness. | PASS | README provides separate commands, requires matching instrumenter version/settings, and retains distinct result provenance. README checks passed. |
-| QA-12 | CI workflow + recorded hosted run | Build the local CLI before the smoke test and pass the binary through `CODEGAUGE_BIN`. | PASS | `.github/workflows/ci.yml` orders the locked CLI build before smoke and sets `CODEGAUGE_BIN=target/debug/codegauge`. `actionlint .github/workflows/ci.yml` exited `0`; `verify-report.md` records hosted run `46313458169` passing all three jobs. |
-| QA-13 | Local CLI / smoke limitation | Produce an internal-error document and exit `10` through a safe, deterministic smoke scenario. | NOT TESTED | No safe trigger is available in the smoke target. `verify-report.md` records the exit mapping test but no runtime `INTERNAL_ERROR` document. This remains a non-blocking warning, not an observed product failure. |
+| QA-12 | CI workflow + recorded hosted run | Build the local CLI before the smoke test and pass the binary through `CODEGAUGE_BIN`. | PASS | `.github/workflows/ci.yml` orders the locked CLI build before smoke and sets `CODEGAUGE_BIN=target/debug/codegauge`. `actionlint .github/workflows/ci.yml` passed; `verify-report.md` records hosted run `46381977435` passing all three jobs for PR #122 at head `1f1e110`. |
+| QA-13 | Local CLI / smoke limitation | Produce an internal-error document and exit `10` through a safe, deterministic smoke scenario. | NOT TESTED | No safe trigger is available in the smoke target. `verify-report.md` covers the error-to-exit-`10` mapping but no runtime `INTERNAL_ERROR` document was emitted. This remains a non-blocking warning, not an observed product failure. |
 
 ## Untested Scope
 
@@ -72,13 +73,13 @@
 
 ### Rationale
 
-All requested local checks passed: the Agent Harness smoke test, README checks, and workflow lint. The smoke exercises exit codes `0`, `3`, `5`, and `6`; a direct CLI check confirmed exit `4`. Observable schema, evidence, stream, digest, and timestamp-mask assertions passed. The workflow builds the local binary before smoke, and the prior verification report records hosted run `46313458169` as passing. Exit `10` remains the only untested runtime scenario and is recorded as a warning.
+The recorded local checks passed: the Agent Harness smoke test, README checks, and workflow lint. The smoke exercises exit codes `0`, `3`, `5`, and `6`; a direct CLI check confirmed exit `4`. Observable schema, evidence, stream, digest, and timestamp-mask assertions passed. The workflow builds the local binary before smoke, and `verify-report.md` records hosted run `46381977435` passing all three jobs for PR #122 at head `1f1e110`. Tasks are complete (`12/12`) and all acceptance items are checked (`4/4`); `state.yaml` is current at `qa`, with `archive` next. Exit `10` remains the only untested runtime scenario and is recorded as a warning. The optional deterministic runner was unavailable, so the recorded checks used the fallback mode without deterministic runner enforcement.
 
 ## Limitations and Handoff
 
 - QA does not fix code.
 - Product acceptance is based on the local CLI and documentation evidence above; no Agent Harness-side runtime behavior is claimed.
 - The exit-`10` runtime path needs a safe test trigger before that scenario can be marked tested.
-- Task and state bookkeeping is separate and was not changed. No remote state was queried or changed.
+- `tasks.md` records `12/12` tasks and `4/4` acceptance items checked; `state.yaml` is at `current_phase: qa`, `next: archive`. Neither file was changed. Full build/test and other verification results remain in `verify-report.md` and were not rerun for this report update. No remote state was queried or changed.
 - No merge, release, or publication approval is implied.
 - Follow-up for implementation: None indicated by the observed acceptance scenarios; retain the exit-`10` testing limitation for a future safe test seam.
