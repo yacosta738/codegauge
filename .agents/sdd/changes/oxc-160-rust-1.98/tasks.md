@@ -44,9 +44,11 @@ Stack plan (authorized by the user; no merge is authorized):
 
 ### Slice 2 Evidence
 
-- All six direct OXC crates resolve to exact `0.160.0`; Cargo.lock changed only within the OXC dependency closure and `oxc_index 5.0.0`.
-- All six `0.160.0` package records are non-yanked and declare Rust `1.98.0`; the safe workspace MSRV is `1.98.1` because `1.98.0` has a documented vtable bug.
-- The exact baseline identity vector failed on `StaticStringLiteral` after the dependency update (RED); adding that variant to the existing WTF-8 conversion restored all names, IDs, spans, and order (GREEN).
+- `Cargo.toml` pins all six direct OXC crates exactly to `0.160.0`; Cargo.lock resolves the complete OXC family at `0.160.0` with OXC `oxc_index` `5.0.0`.
+- All six `0.160.0` crate records are non-yanked and declare Rust `1.98.0`; Rust `1.98.1` is the project MSRV floor because of the documented `1.98.0` vtable miscompilation.
+- RED: after the six-pin candidate update, the exact identity vector failed on `StaticStringLiteral`; static string keys were reported as `<computed>` while numeric/bigint keys retained the baseline `<computed>` name.
+- GREEN: adding `StaticStringLiteral` to the existing WTF-8 string-key conversion made both exact provider identity tests pass; mixed escape pairs, lone surrogates, U+FFFD, numeric/bigint policy, spans, and order all match baseline.
+- Candidate on Rust/Cargo `1.100.0`: provider 20/20 and conformance 12/12 passed; all exact identity assertions passed. Workspace MSRV and build declarations are synchronized as recorded in completed tasks 2.4–2.5.
 - [x] 2.4 Set workspace MSRV to `1.98.1` in `Cargo.toml`; synchronize operational pins to `1.100.0` in `rust-toolchain.toml`, CI/release workflows, Docker, release scripts, tests, README, and `.agents/sdd/config.yaml`. Audit all eight workflows; verify the Docker builder's immutable digest, keep `scripts/package_release.py` generic, and confirm release provenance records `1.100.0`.
 - [x] 2.5 Document the MSRV/build-toolchain split and first-release announcement requirement. Run `cargo +1.98.1 check --workspace --locked` and `cargo +1.98.1 test --workspace --locked`; run the full locked suite, format, Clippy, and metadata on `1.100.0`.
 
