@@ -2,27 +2,27 @@
 
 **Change**: `agent-harness-cli-integration`
 **Version**: N/A (delta specification has no version)
-**Scope**: Layer 3 local CLI example, smoke test, and CI integration
-**Date**: 2026-11-29
+**Scope**: Final Stack layer: local CLI example, smoke test, and CI integration
+**Date**: 2026-11-30
 
 ---
 
 ### Executive Summary
 
-**Verdict: PASS WITH WARNINGS.** Evidence fully supports 17 of 18 specification scenarios. The internal-error scenario (exit `10`) is partial: the safe test suite verifies the error-to-exit-code mapping, but no analysis process was safely forced to emit an `INTERNAL_ERROR` document. All other profile, schema, exit-code, JaCoCo/Kover, provenance, stream, evidence-count, and timestamp-determinism checks passed.
+**Verdict: PASS WITH WARNINGS.** Evidence fully supports 17 of 18 specification scenarios. The internal-error scenario (exit `10`) is partial: the test suite asserts the error-to-exit-code mapping, but no analysis process was safely forced to emit the internal-error JSON document. All other profile, schema, exit-code, JaCoCo/Kover, provenance, stream, evidence-count, and timestamp-determinism checks passed.
 
-This is a report-only fallback because the dedicated `sdd-verify` agent was unavailable. No source, canonical specification, task, or state file was changed. This report does not approve merge, release, or archive.
+This is a report-only verification update. The task and state tracking now reflect completion of this layer. This report does not approve merge or release.
 
 ### Completeness
 
-`tasks.md` contains 12 numbered implementation tasks: 4 are checked and 8 remain unchecked. Evidence from the README, smoke test, CI workflow, local validation, and hosted CI supports completion of the behaviors described by all 12 tasks; the 8 unchecked entries are a task-tracking discrepancy, not an observed missing implementation. The acceptance checklist has 1 of 4 items checked, although evidence supports the other three as well. These checkboxes were not changed under the report-only scope.
+`tasks.md` has all 12 of 12 implementation tasks checked, and all 4 of 4 acceptance items are checked. The RPI files for this layer record PR #122 and issue #117 as a release risk. `state.yaml` is current at `current_phase: qa`, `next: archive`.
 
-The RPI plan records issue #118 and a four-layer `github-stacked-prs` delivery strategy. PR #121 is Layer 3, based on the Layer 2 branch, and remains open as a draft. The main-relative diff contains earlier stack-layer artifacts as well as Layer 3; this verification is not a review or approval of every layer. `state.yaml` remains at `current_phase: tasks`, `next: apply`; it was not changed. The separately owned QA phase has not been performed here.
+The separately owned QA phase is represented by the current state; archive remains the next phase. This verification does not approve archive.
 
 | Metric | Value |
 |--------|-------|
-| Implementation task rows | 12 total; 4 checked; 8 unchecked |
-| Acceptance checklist | 4 total; 1 checked; 3 unchecked |
+| Implementation task rows | 12 total; 12 checked |
+| Acceptance checklist | 4 total; 4 checked |
 | Scenarios fully evidenced | 17 / 18 |
 | Scenarios partial | 1 (internal-error document/process behavior) |
 
@@ -54,11 +54,11 @@ The run included CLI tests for exact profile/version discovery, JaCoCo results, 
 | `actionlint` | ✅ Passed |
 | `git diff --check` | ✅ Passed |
 
-**Hosted CI**: ✅ Run [46313458169](https://github.com/yacosta738/codegauge/actions/runs/46313458169) passed all three jobs: Rust and contract quality, npm wrapper on Ubuntu, and npm wrapper on macOS. Its head SHA `ab589ea00ca4272de31867e90064291f3b04032a` matches PR #121's current head. PR #121 remains open and draft; it is not merged.
+**Hosted CI**: ✅ Run [46381977435](https://github.com/yacosta738/codegauge/actions/runs/46381977435) passed all three jobs. Its head SHA `1f1e110` matches PR #122's current head. No merge or release is recorded or authorized by this report.
 
 **Coverage**: ➖ Not configured (`.agents/sdd/config.yaml` says no coverage tool or threshold is configured).
 
-**Runner evidence**: Fallback. No `.agents/sdd/quality-runner.json` is present, so there is no standalone runner envelope. The repository-configured Cargo test command and applicable artifact checks were run directly.
+**Runner evidence**: Warning. No `.agents/sdd/quality-runner.json` is present, so there is no deterministic runner envelope. The repository-configured Cargo test command and applicable artifact checks were run directly.
 
 ### Spec Compliance Matrix
 
@@ -91,7 +91,7 @@ The run included CLI tests for exact profile/version discovery, JaCoCo results, 
 |------------|--------|-------|
 | Discovery and supported profiles | ✅ Implemented | README and smoke identify only `jvm-jacoco-v1` and `typescript-oxc-istanbul-v2`; CLI test checks exact output. |
 | Explicit profiles, formats, and role-tagged inputs | ✅ Implemented | Example and smoke pass explicit profile, `--format json`, and input roles; CLI tests reject unsupported roles and invalid cardinality. |
-| Results, errors, streams, and exit mapping | ⚠️ Partial | Contract and docs cover exit `10`; safe runtime evidence stops at mapping to `10`, not an emitted internal-error document. Other mapped outcomes are tested. |
+| Results, errors, streams, and exit mapping | ⚠️ Partial | Tests assert the mapping to exit `10`; no safe runtime trigger produced the internal-error JSON document. Other mapped outcomes are tested. |
 | Partial evidence and policy separation | ✅ Implemented | README distinguishes exit-`6` partial results from incompatible-measurements errors and assigns decisions to Harness. |
 | Provenance and deterministic output | ✅ Implemented | Smoke verifies exact-byte hashes for all declared inputs and repeats TypeScript analysis, masking only the timestamp. |
 | JaCoCo/Kover boundary | ✅ Implemented | Official JaCoCo fixture passes; conformance rejects native Kover without `COMPLEXITY`; README documents `useJacoco()` and no alias. |
@@ -114,7 +114,7 @@ The run included CLI tests for exact profile/version discovery, JaCoCo results, 
 | TDD applicability per task | Not applicable: this layer adds documentation, smoke coverage, and CI wiring; it changes no product/business logic. |
 | RED→GREEN→REFACTOR evidence for behavior changes | N/A — no behavior implementation change. |
 | Baseline and post-refactor evidence | N/A — no behavior-preserving refactor. |
-| Required TDD evidence recorded before completion | N/A for this layer's non-business changes. |
+| Raw TDD evidence | Not recorded; no business/product logic change required a TDD cycle in this layer. |
 
 ### Issues Found
 
@@ -122,14 +122,14 @@ The run included CLI tests for exact profile/version discovery, JaCoCo results, 
 
 **WARNING**:
 
-1. The runtime `INTERNAL_ERROR` document/process path was not safely forced. The mapping to exit `10` is covered, so the associated scenario remains partial rather than untested in all respects.
-2. `tasks.md` leaves 8 implementation tasks and 3 acceptance items unchecked despite verification evidence for their requirements. `state.yaml` still identifies `tasks` as the current phase and `apply` as next. These tracking artifacts were left untouched under the explicit scope; reconcile them in the authorized follow-up.
-3. There is no standalone `quality-runner.json`; verification used the repository-configured runner and direct artifact checks as a fallback.
+1. The runtime internal-error JSON/exit-`10` path was not safely triggered. The mapping assertion exists, so the associated scenario remains partial rather than wholly untested.
+2. There is no deterministic `.agents/sdd/quality-runner.json`; verification used the repository-configured runner and direct artifact checks.
+3. Raw TDD execution evidence is not recorded. No product/business logic behavior changed in this layer, so a TDD cycle was not applicable.
 
-**SUGGESTION**: Run the independent `sdd-qa` phase and reconcile task/state tracking before archive. Do not infer merge or release authorization from this verification or the passing CI run.
+**SUGGESTION**: Continue to archive only through its required quality gates. Do not infer merge or release authorization from this verification or the passing CI run.
 
 ### Verdict
 
 **PASS WITH WARNINGS**
 
-The local build, all 72 workspace tests, all seven artifact checks, and all three hosted CI jobs passed. Seventeen specification scenarios have full evidence; the internal-error exit-`10` scenario remains partial. Task/state tracking and the lack of a standalone runner are recorded limitations. No release, merge, or archive approval is given.
+The local build, all 72 workspace tests, formatting, Clippy, Python bootstrap/README checks, smoke test, `actionlint`, diff check, and all three hosted CI jobs passed. Seventeen specification scenarios have full evidence; the internal-error JSON/exit-`10` runtime trigger remains partial despite the mapping assertion. Task and acceptance tracking are complete, and `state.yaml` is at `qa` with `archive` next. Missing deterministic-runner and raw TDD evidence are recorded warnings. No merge or release approval is given.
