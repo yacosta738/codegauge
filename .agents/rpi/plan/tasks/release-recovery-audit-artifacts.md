@@ -39,13 +39,14 @@ Ensure every completed release-recovery plan or live reconciliation uploads its 
 - `tests/release_carrier_static_tests.py` currently provides the reusable static guard for recovery workflow boundaries.
 - Plan-only workflow run `46369435339` returned `planned`, `no_writes: true`; its artifact log reported no files matched the brace glob.
 - Candidate `tests/release_carrier_static_tests.py`, `tests/release_provenance_tests.py`, `tests/distribution_checks.py`, and `actionlint` checks passed after the explicit-path fix. Both JSON/text artifact paths are listed and fail closed if missing.
-- Draft PR [#128](https://github.com/yacosta738/codegauge/pull/128) is open on `fix/release-recovery-audit-artifacts`; its hosted checks are pending. It is linked to issue #117 and does not authorize or perform the historical release.
-- A hosted plan-only run on the updated workflow remains pending because `release-recovery.yml` currently permits plan-job execution only on `main`; merging is not authorized.
+- Draft PR [#128](https://github.com/yacosta738/codegauge/pull/128) is open on `fix/release-recovery-audit-artifacts`; hosted run `46372064301` passed Rust/contract quality and npm wrappers on Ubuntu and macOS, including the release-recovery static contract check. It is linked to issue #117 and does not authorize or perform the historical release.
+- A hosted plan-only workflow run remains unavailable before merge because the plan job is restricted to `main`. The local `--plan-only` run verified both audit files and `no_writes: true`; no merge is authorized.
+- Issue #117 received status comment [7271537468](https://github.com/yacosta738/codegauge/issues/117#issuecomment-7271537468) with the plan-only result, artifact fix, expected graph mismatch, and explicit statement that release-route authorization remains pending.
 
 ## Status
 
-Checking
+Ready
 
 ## Next Action
 
-Inspect PR #128 hosted checks after the tracker update; keep the draft open and do not merge.
+PR #128 is ready for maintainer review. Await the release-route decision in issue #117; keep it draft/open and do not merge or publish without authorization.
