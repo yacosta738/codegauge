@@ -6,6 +6,22 @@ const OFFICIAL_JACOCO:&str=concat!(env!("CARGO_MANIFEST_DIR"),"/../../fixtures/j
 fn run(a:&[&str])->(i32,String,String){let o=Command::new(std::env::var("CARGO_BIN_EXE_codegauge").unwrap()).args(a).output().unwrap();(o.status.code().unwrap(),String::from_utf8(o.stdout).unwrap(),String::from_utf8(o.stderr).unwrap())}
 fn code(s:&str)->String{serde_json::from_str::<Value>(s).unwrap()["code"].as_str().unwrap().into()}
 #[test]fn profiles_and_version_are_exact(){assert_eq!(run(&["profiles"]),(0,"jvm-jacoco-v1\ntypescript-oxc-istanbul-v2\n".into(),"".into()));assert_eq!(run(&["version"]),(0,concat!("codegauge ",env!("CARGO_PKG_VERSION"),"\n").into(),"".into()));}
+#[test]
+fn help_is_available_at_the_top_level_and_for_analyze() {
+    let (status, stdout, stderr) = run(&["--help"]);
+    assert_eq!(status, 0, "stdout: {stdout}\nstderr: {stderr}");
+    assert!(stderr.is_empty());
+    for text in ["Usage:", "Commands:", "analyze", "profiles", "version"] {
+        assert!(stdout.contains(text), "missing {text:?} in help:\n{stdout}");
+    }
+
+    let (status, stdout, stderr) = run(&["analyze", "--help"]);
+    assert_eq!(status, 0, "stdout: {stdout}\nstderr: {stderr}");
+    assert!(stderr.is_empty());
+    for text in ["Usage:", "--profile", "--input", "--format"] {
+        assert!(stdout.contains(text), "missing {text:?} in analyze help:\n{stdout}");
+    }
+}
 #[test]fn analyze_accepts_official_jacoco_report(){let input=format!("coverage={OFFICIAL_JACOCO}");let(s,o,_)=run(&["analyze","--profile","jvm-jacoco-v1","--input",&input,"--format","json"]);assert_eq!(s,0);let value:Value=serde_json::from_str(&o).unwrap();assert_eq!(value["schema"],"codegauge-result/v1");assert_eq!(value["analysis"]["status"],"COMPLETE");assert!(value["symbols"].as_array().unwrap().iter().any(|symbol|symbol["symbol"]["id"]=="java:com/acme/Fixture#covered()I"));}
   #[test]fn analyze_emits_one_json_document_and_maps_outcomes(){let(s,o,e)=run(&["analyze","--profile","jvm-jacoco-v1","--input",&format!("coverage={VALID}"),"--format","json"]);assert_eq!(s,6);assert_eq!(serde_json::from_str::<Value>(&o).unwrap()["analysis"]["status"],"PARTIAL");assert!(!e.is_empty()&&!o.contains("PASS")&&!o.contains("FAIL"));for(a,x)in[(vec!["analyze","--profile","jvm-jacoco-v1","--input","coverage=missing.xml","--format","json"],(3,"INPUT_NOT_FOUND")),(vec!["analyze","--profile","unknown-v1","--input","coverage=missing.xml","--format","json"],(4,"UNSUPPORTED_PROFILE"))]{let(s,o,_)=run(&a);assert_eq!((s,code(&o)),(x.0,x.1.into()));}let malformed=format!("coverage={MALFORMED}");let(s,o,_)=run(&["analyze","--profile","jvm-jacoco-v1","--input",&malformed,"--format","json"]);assert_eq!((s,code(&o)),(5,"INVALID_INPUT".into()));}
  #[test]fn args_partial_incompatible_and_internal_exit_are_stable(){let(s,o,e)=run(&["analyze","--profile","jvm-jacoco-v1","--input","coverage=missing.xml","--format","text"]);assert_eq!((s,code(&o)),(2,"CLI_ERROR".into()));assert!(!e.is_empty());let f=std::env::temp_dir().join(format!("codegauge-full-{}",SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));std::fs::write(&f,"<report><class name=\"C\"><method name=\"m\" desc=\"()V\"><counter type=\"COMPLEXITY\" missed=\"0\" covered=\"1\"/><counter type=\"INSTRUCTION\" missed=\"0\" covered=\"1\"/></method></class></report>").unwrap();let input=format!("coverage={}",f.to_str().unwrap());let(s,o,_)=run(&["analyze","--profile","jvm-jacoco-v1","--input",&input,"--format","json"]);std::fs::remove_file(f).unwrap();assert_eq!(s,0);assert_eq!(serde_json::from_str::<Value>(&o).unwrap()["analysis"]["status"],"COMPLETE");let p=std::env::temp_dir().join(format!("codegauge-empty-{}",SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));std::fs::write(&p,"<report/>").unwrap();let input=format!("coverage={}",p.to_str().unwrap());let(s,o,_)=run(&["analyze","--profile","jvm-jacoco-v1","--input",&input,"--format","json"]);std::fs::remove_file(p).unwrap();assert_eq!((s,code(&o)),(6,"INCOMPATIBLE_MEASUREMENTS".into()));assert_eq!(codegauge_application::exit_code_for_error(codegauge_model::ErrorCode::InternalError),10);}

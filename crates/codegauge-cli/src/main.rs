@@ -39,6 +39,15 @@ fn run() -> i32 {
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(error) => {
+            if error.kind() == clap::error::ErrorKind::DisplayHelp {
+                return match error.print() {
+                    Ok(()) => 0,
+                    Err(error) => {
+                        eprintln!("{error}");
+                        1
+                    }
+                };
+            }
             eprintln!("{error}");
             return emit_error(AnalysisError::cli("invalid command arguments"));
         }

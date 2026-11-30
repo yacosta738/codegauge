@@ -177,6 +177,11 @@ ROOT_EXTRA_FILES = (
         "path": "/tests/golden/typescript-valid.json",
         "jsonpath": "$.tool.version",
     },
+    {
+        "type": "json",
+        "path": "/npm/codegauge/package-lock.json",
+        "jsonpath": '$.packages[""].optionalDependencies.*',
+    },
     {"type": "generic", "path": "/crates/codegauge-model/tests/contracts.rs"},
     {"type": "generic", "path": "/crates/codegauge-cli/tests/cli.rs"},
 )

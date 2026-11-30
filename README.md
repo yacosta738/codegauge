@@ -37,11 +37,15 @@ The repository checks also include `python3 tests/bootstrap_checks.py` and
 The public interface is JSON-only for analysis and requires the exact profile, input, and format:
 
 ```text
+codegauge --help
 codegauge analyze --profile jvm-jacoco-v1 --input coverage=PATH --format json
 codegauge analyze --profile typescript-oxc-istanbul-v2 --input coverage=PATH --input source=PATH --format json
 codegauge profiles
 codegauge version
 ```
+
+`codegauge --help` (or `-h`) lists the available commands; add `--help` after a subcommand, such as
+`codegauge analyze --help`, to see its options. Help is written to stdout and exits `0`.
 
 `profiles` prints exactly `jvm-jacoco-v1` followed by `typescript-oxc-istanbul-v2`. `version` prints exactly
 `codegauge 0.3.0` <!-- x-release-please-version -->.
@@ -58,7 +62,7 @@ when no compatible JaCoCo measurements remain. CodeGauge has no PASS/FAIL or thr
 
 | Exit | Meaning |
 |---:|---|
-| `0` | Complete result |
+| `0` | Complete result or successful help output |
 | `2` | `CLI_ERROR` (arguments or format) |
 | `3` | `INPUT_NOT_FOUND` (missing/unreadable input) |
 | `4` | `UNSUPPORTED_PROFILE` or `UNSUPPORTED_PROVIDER` |
