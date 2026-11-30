@@ -21,11 +21,18 @@ struct Cli {
 #[derive(Debug, Subcommand)]
 enum Command {
     Analyze {
-        #[arg(long)]
+        #[arg(
+            long,
+            help = "Analysis profile (jvm-jacoco-v1 or typescript-oxc-istanbul-v2)"
+        )]
         profile: String,
-        #[arg(long, action = clap::ArgAction::Append)]
+        #[arg(
+            long,
+            action = clap::ArgAction::Append,
+            help = "Input artifact using ROLE=PATH syntax (repeatable)"
+        )]
         input: Vec<String>,
-        #[arg(long)]
+        #[arg(long, help = "Output format; only json is supported")]
         format: String,
     },
     Profiles,
@@ -39,6 +46,15 @@ fn run() -> i32 {
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(error) => {
+            if error.kind() == clap::error::ErrorKind::DisplayHelp {
+                return match error.print() {
+                    Ok(()) => 0,
+                    Err(error) => {
+                        eprintln!("{error}");
+                        1
+                    }
+                };
+            }
             eprintln!("{error}");
             return emit_error(AnalysisError::cli("invalid command arguments"));
         }
