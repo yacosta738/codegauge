@@ -45,4 +45,4 @@ Working
 
 ## Next Action
 
-Complete the delta specification, design, and vertical-slice tasks in the next Stack layer before the implementation layer.
+Apply the atomic dependency/API migration in Stack layer 3, then update the evidence in layer 4 after local verification. Do not merge any layer without explicit authorization.
