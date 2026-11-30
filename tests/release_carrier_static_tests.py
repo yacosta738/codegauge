@@ -279,8 +279,11 @@ def run_checks() -> list[str]:
         smoke_job = rehearsal.split("\n  smoke:\n", 1)[1]
         for marker in (
             "outputs:\n      commit_sha:",
+            "artifact_name: ${{ steps.artifact_identity.outputs.name }}",
+            "id: artifact_identity",
+            "printf 'name=linux-build-rehearsal-%s-%s\\n' \"$GITHUB_RUN_ID\" \"$GITHUB_RUN_ATTEMPT\" >> \"$GITHUB_OUTPUT\"",
             "actions/upload-artifact@",
-            "name: linux-build-rehearsal-${{ github.run_id }}-${{ github.run_attempt }}",
+            "name: ${{ steps.artifact_identity.outputs.name }}",
         ):
             if marker not in build_job:
                 errors.append(f"Linux rehearsal build job is missing artifact handoff behavior: {marker}")
@@ -295,12 +298,10 @@ def run_checks() -> list[str]:
             "needs: build",
             "ref: ${{ needs.build.outputs.commit_sha }}",
             "actions/download-artifact@",
+            "name: ${{ needs.build.outputs.artifact_name }}",
             "EXPECTED_REVISION: ${{ needs.build.outputs.commit_sha }}",
-            "sha256sum --check",
             "source_revision",
-            "tar -xzf",
             "CODEGAUGE_BIN:",
-            "python3 tests/agent_harness_smoke.py",
         ):
             if marker not in smoke_job:
                 errors.append(f"Linux rehearsal smoke job is missing artifact verification behavior: {marker}")
@@ -311,15 +312,22 @@ def run_checks() -> list[str]:
             "\n      - ", 1
         )[0]:
             errors.append("Linux rehearsal smoke checkout must not persist credentials")
-        try:
-            verify_index = smoke_job.index("Verify artifact checksum and manifest revision")
-            extract_index = smoke_job.index("tar -xzf", verify_index)
-            smoke_index = smoke_job.index("python3 tests/agent_harness_smoke.py", extract_index)
-        except ValueError:
-            pass
-        else:
-            if not verify_index < extract_index < smoke_index:
-                errors.append("Linux rehearsal must verify the artifact before extraction and smoke testing")
+        checksum_index = smoke_job.find("sha256sum --check")
+        extract_index = smoke_job.find("tar -xzf")
+        smoke_index = smoke_job.find("python3 tests/agent_harness_smoke.py")
+        if checksum_index < 0:
+            errors.append("Linux rehearsal smoke job is missing checksum verification")
+        if extract_index < 0:
+            errors.append("Linux rehearsal smoke job is missing archive extraction")
+        if smoke_index < 0:
+            errors.append("Linux rehearsal smoke job is missing the Agent Harness smoke test")
+        if (
+            checksum_index >= 0
+            and extract_index >= 0
+            and smoke_index >= 0
+            and not checksum_index < extract_index < smoke_index
+        ):
+            errors.append("Linux rehearsal must verify the artifact checksum before extraction and smoke testing")
 
     for marker in (
         "release.yml",
