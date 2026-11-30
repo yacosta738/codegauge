@@ -46,7 +46,7 @@ env:
 jobs:
   publish-cargo-model:
     if: inputs.dry_run == false
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -68,7 +68,7 @@ jobs:
   publish-cargo-core:
     needs: publish-cargo-model
     if: inputs.dry_run == false
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -91,7 +91,7 @@ jobs:
   publish-cargo-application:
     needs: publish-cargo-core
     if: inputs.dry_run == false
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -114,7 +114,7 @@ jobs:
   publish-cargo-provider:
     needs: publish-cargo-application
     if: inputs.dry_run == false
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -137,7 +137,7 @@ jobs:
   publish-cargo-provider-typescript:
     needs: publish-cargo-provider
     if: inputs.dry_run == false
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -160,7 +160,7 @@ jobs:
   publish-cargo-cli:
     needs: publish-cargo-provider-typescript
     if: inputs.dry_run == false
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -183,7 +183,7 @@ jobs:
   publish-release:
     needs: publish-cargo-cli
     if: inputs.dry_run == false
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: write
@@ -228,7 +228,7 @@ jobs:
   publish-npm:
     needs: publish-release
     if: inputs.dry_run == false
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -281,7 +281,7 @@ jobs:
   publish-oci:
     needs: publish-npm
     if: inputs.dry_run == false
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -385,7 +385,7 @@ jobs:
     # a rollback or a second publication writer.
     needs: [publish-cargo-model, publish-cargo-core, publish-cargo-application, publish-cargo-provider, publish-cargo-provider-typescript, publish-cargo-cli, publish-release, publish-npm, publish-oci]
     if: ${{ always() }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
