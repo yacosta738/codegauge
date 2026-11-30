@@ -20,7 +20,7 @@ Ensure every completed release-recovery plan or live reconciliation uploads its 
 - [x] Reproduce the missing-artifact evidence from the plan-only workflow run and preserve the no-write result.
 - [x] Add a static regression check for both audit artifact paths and fail-closed missing-file handling.
 - [x] Change the planning and live upload steps to explicit JSON/TXT paths with `if-no-files-found: error`.
-- [ ] Run release workflow static tests, provenance tests, `actionlint`, and `git diff --check`; wire the static contract check into CI; open a focused draft PR linked to #117.
+- [x] Run release workflow static tests, provenance tests, `actionlint`, and `git diff --check`; wire the static contract check into CI; open a focused draft PR linked to #117.
 
 ## Acceptance Criteria
 
@@ -39,12 +39,13 @@ Ensure every completed release-recovery plan or live reconciliation uploads its 
 - `tests/release_carrier_static_tests.py` currently provides the reusable static guard for recovery workflow boundaries.
 - Plan-only workflow run `46369435339` returned `planned`, `no_writes: true`; its artifact log reported no files matched the brace glob.
 - Candidate `tests/release_carrier_static_tests.py`, `tests/release_provenance_tests.py`, `tests/distribution_checks.py`, and `actionlint` checks passed after the explicit-path fix. Both JSON/text artifact paths are listed and fail closed if missing.
+- Draft PR [#128](https://github.com/yacosta738/codegauge/pull/128) is open on `fix/release-recovery-audit-artifacts`; its hosted checks are pending. It is linked to issue #117 and does not authorize or perform the historical release.
 - A hosted plan-only run on the updated workflow remains pending because `release-recovery.yml` currently permits plan-job execution only on `main`; merging is not authorized.
 
 ## Status
 
-Working
+Checking
 
 ## Next Action
 
-Add the RED static assertion, update the two upload path lists, and run the release/provenance checks before opening the draft PR.
+Inspect PR #128 hosted checks after the tracker update; keep the draft open and do not merge.
