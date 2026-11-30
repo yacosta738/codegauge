@@ -40,7 +40,7 @@ env:
   MAIN_SHA: ${{ inputs.main_sha }}
   RELEASE_URL: ${{ inputs.release_url }}
   DRY_RUN: ${{ inputs.dry_run }}
-  RUST_TOOLCHAIN: 1.97.1
+  RUST_TOOLCHAIN: 1.100.0
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -55,13 +55,15 @@ jobs:
         with:
           ref: ${{ inputs.release_sha }}
           persist-credentials: false
+      - name: Install Rust toolchain
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
       - name: Dry-run and publish leaf Cargo crate
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
           set -euo pipefail
-          cargo publish -p codegauge-model --locked --dry-run
-          cargo publish -p codegauge-model --locked
+          cargo +"$RUST_TOOLCHAIN" publish -p codegauge-model --locked --dry-run
+          cargo +"$RUST_TOOLCHAIN" publish -p codegauge-model --locked
 
   publish-cargo-core:
     needs: publish-cargo-model
@@ -75,14 +77,16 @@ jobs:
         with:
           ref: ${{ inputs.release_sha }}
           persist-credentials: false
+      - name: Install Rust toolchain
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
       - name: Dry-run and publish Cargo core crate
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
           set -euo pipefail
           sleep 30
-          cargo publish -p codegauge-core --locked --dry-run
-          cargo publish -p codegauge-core --locked
+          cargo +"$RUST_TOOLCHAIN" publish -p codegauge-core --locked --dry-run
+          cargo +"$RUST_TOOLCHAIN" publish -p codegauge-core --locked
 
   publish-cargo-application:
     needs: publish-cargo-core
@@ -96,14 +100,16 @@ jobs:
         with:
           ref: ${{ inputs.release_sha }}
           persist-credentials: false
+      - name: Install Rust toolchain
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
       - name: Dry-run and publish Cargo application crate
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
           set -euo pipefail
           sleep 30
-          cargo publish -p codegauge-application --locked --dry-run
-          cargo publish -p codegauge-application --locked
+          cargo +"$RUST_TOOLCHAIN" publish -p codegauge-application --locked --dry-run
+          cargo +"$RUST_TOOLCHAIN" publish -p codegauge-application --locked
 
   publish-cargo-provider:
     needs: publish-cargo-application
@@ -117,14 +123,16 @@ jobs:
         with:
           ref: ${{ inputs.release_sha }}
           persist-credentials: false
+      - name: Install Rust toolchain
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
       - name: Dry-run and publish JaCoCo provider crate
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
           set -euo pipefail
           sleep 30
-          cargo publish -p codegauge-provider-jacoco --locked --dry-run
-          cargo publish -p codegauge-provider-jacoco --locked
+          cargo +"$RUST_TOOLCHAIN" publish -p codegauge-provider-jacoco --locked --dry-run
+          cargo +"$RUST_TOOLCHAIN" publish -p codegauge-provider-jacoco --locked
 
   publish-cargo-provider-typescript:
     needs: publish-cargo-provider
@@ -138,14 +146,16 @@ jobs:
         with:
           ref: ${{ inputs.release_sha }}
           persist-credentials: false
+      - name: Install Rust toolchain
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
       - name: Dry-run and publish TypeScript provider crate
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
           set -euo pipefail
           sleep 30
-          cargo publish -p codegauge-provider-typescript --locked --dry-run
-          cargo publish -p codegauge-provider-typescript --locked
+          cargo +"$RUST_TOOLCHAIN" publish -p codegauge-provider-typescript --locked --dry-run
+          cargo +"$RUST_TOOLCHAIN" publish -p codegauge-provider-typescript --locked
 
   publish-cargo-cli:
     needs: publish-cargo-provider-typescript
@@ -159,14 +169,16 @@ jobs:
         with:
           ref: ${{ inputs.release_sha }}
           persist-credentials: false
+      - name: Install Rust toolchain
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
       - name: Dry-run and publish CLI Cargo crate
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
           set -euo pipefail
           sleep 30
-          cargo publish -p codegauge-cli --locked --dry-run
-          cargo publish -p codegauge-cli --locked
+          cargo +"$RUST_TOOLCHAIN" publish -p codegauge-cli --locked --dry-run
+          cargo +"$RUST_TOOLCHAIN" publish -p codegauge-cli --locked
 
   publish-release:
     needs: publish-cargo-cli

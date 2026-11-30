@@ -17,7 +17,8 @@ a quality verdict.
 
 ## Prerequisites and checks
 
-Use the pinned Rust/Cargo toolchain `1.97.1` from `rust-toolchain.toml` and keep `Cargo.lock` committed.
+The workspace MSRV is Rust `1.98.1`. Use the pinned Rust/Cargo toolchain `1.100.0` from
+`rust-toolchain.toml` for reproducible checks and keep `Cargo.lock` committed.
 From the repository root:
 
 ```bash
@@ -233,7 +234,9 @@ recovering when necessary.
 ## Release checklist
 
 - [ ] Release from an immutable Git revision; retain the exact `codegauge 0.3.0` <!-- x-release-please-version --> version and profile/schema IDs.
-- [ ] Keep `rust-toolchain.toml` pinned to Rust/Cargo `1.97.1` and `Cargo.lock` committed.
+- [ ] Keep `rust-toolchain.toml` pinned to Rust/Cargo `1.100.0`, the workspace MSRV at Rust `1.98.1`,
+  and `Cargo.lock` committed.
+- [ ] Announce the new minimum supported Rust version (`1.98.1`) in the first public release notes before publication.
 - [ ] Run `cargo metadata --locked`, `cargo test --workspace --locked`, fmt, and clippy with locked inputs.
 - [ ] Publish an artifact SHA-256 for every binary/archive actually released and record its pinned target triple.
 - [ ] Verify `codegauge version`, `codegauge profiles`, JSON stdout/error contracts, and timestamp-masked goldens.

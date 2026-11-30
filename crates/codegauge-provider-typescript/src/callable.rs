@@ -203,7 +203,7 @@ fn property_key_name<'a>(key: &PropertyKey<'a>) -> String {
         PropertyKey::PrivateIdentifier(identifier) => {
             format!("#{}", identifier.name.as_str())
         }
-        PropertyKey::StringLiteral(literal) => {
+        PropertyKey::StringLiteral(literal) | PropertyKey::StaticStringLiteral(literal) => {
             let value = literal.value;
             let has_lone_surrogate = value.has_lone_surrogate();
             let mut name = String::new();

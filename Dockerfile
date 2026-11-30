@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.28
-FROM rust:1.97.1-alpine@sha256:3c38f3f82c2f3d73da3b38e18d279393a04cb43ddded0e35088a8c3324d40900 AS builder
+FROM rust:1.100.0-alpine3.21@sha256:9ebb58cb22e0b1d959d5cb58de06e8e45b67760c80eaccaf8b7bbc4dfc6c1be9 AS builder
 
 ARG TARGETARCH
 ARG CODEGAUGE_VERSION=unknown

@@ -2,7 +2,7 @@
 schema: spec-driven
 
 context: |
-  Tech stack: Rust 2024 workspace with seven Cargo crates, pinned Rust/Cargo 1.97.1, Clap, serde/schemars, quick-xml, sha2, and Oxc.
+  Tech stack: Rust 2024 workspace with seven Cargo crates, MSRV 1.98.1 and pinned Rust/Cargo 1.100.0, Clap, serde/schemars, quick-xml, sha2, and Oxc.
   Architecture: Inward-only model -> core -> application -> provider -> CLI layers, plus a conformance crate and checked-in schema/fixture contracts.
   Distribution: GitHub Actions CI and release workflows build and publish Cargo crates, platform-specific npm packages, OCI/Docker images, and GitHub Release assets.
   Testing: cargo test --workspace --locked, Rust unit/integration/conformance tests, Node tests for the TypeScript npm wrapper, and Python contract/release checks under tests/.

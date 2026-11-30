@@ -462,8 +462,13 @@ def test_publishable_typescript_provider_is_in_release_graph() -> None:
     publish_workflow = (ROOT / ".github/workflows/release-publish.yml").read_text(
         encoding="utf-8"
     )
+    assert "RUST_TOOLCHAIN: 1.100.0" in build_workflow
+    assert "rustup toolchain install 1.100.0" in build_workflow
+    assert 'cargo +1.100.0 build --release' in build_workflow
+    assert "RUST_TOOLCHAIN: 1.100.0" in publish_workflow
+    assert 'rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal' in publish_workflow
     package_order = [
-        build_workflow.index(f"cargo package --locked -p {crate}")
+        build_workflow.index(f"cargo +1.100.0 package --locked -p {crate}")
         for crate in (
             "codegauge-model",
             "codegauge-core",
@@ -474,7 +479,7 @@ def test_publishable_typescript_provider_is_in_release_graph() -> None:
         )
     ]
     publish_order = [
-        publish_workflow.index(f"cargo publish -p {crate}")
+        publish_workflow.index(f'cargo +"$RUST_TOOLCHAIN" publish -p {crate}')
         for crate in (
             "codegauge-model",
             "codegauge-core",
@@ -573,7 +578,7 @@ def test_release_assets_validate_manifests_checksums_and_required_inputs(tmp_pat
             "target": "x86_64-unknown-linux-gnu",
             "archive": archive.name,
             "sha256": digest,
-            "rust_toolchain": "1.97.1",
+            "rust_toolchain": "1.100.0",
             "binary_evidence": {
                 "target": "x86_64-unknown-linux-gnu",
                 "mode": "cross-target",
@@ -604,7 +609,7 @@ def test_release_assets_can_require_an_exact_target_matrix(tmp_path: Path) -> No
             "target": "x86_64-unknown-linux-gnu",
             "archive": archive.name,
             "sha256": digest,
-            "rust_toolchain": "1.97.1",
+            "rust_toolchain": "1.100.0",
             "binary_evidence": {
                 "target": "x86_64-unknown-linux-gnu",
                 "mode": "cross-target",
@@ -636,7 +641,7 @@ def test_release_assets_reject_a_tampered_checksum_sidecar(tmp_path: Path) -> No
             "target": "x86_64-unknown-linux-gnu",
             "archive": archive.name,
             "sha256": digest,
-            "rust_toolchain": "1.97.1",
+            "rust_toolchain": "1.100.0",
             "binary_evidence": {
                 "target": "x86_64-unknown-linux-gnu",
                 "mode": "cross-target",
@@ -656,6 +661,7 @@ def test_release_assets_reject_a_tampered_checksum_sidecar(tmp_path: Path) -> No
 def test_publication_contract_is_serial_and_at_most_once_per_release_identity() -> None:
     publish = PUBLISH.read_text(encoding="utf-8")
     tag_workflow = (ROOT / ".github/workflows/release-on-tag.yml").read_text(encoding="utf-8")
+    assert 'cargo +"$RUST_TOOLCHAIN" publish' in publish
     assert publication_order(publish) == ("cargo", "npm", "oci")
     assert release_dispatch_count(tag_workflow) == 1
     assert "needs: publish-npm" in publish
@@ -1050,7 +1056,7 @@ def main() -> int:
                     "source_revision": "a" * 40,
                     "target": "x86_64-unknown-linux-gnu",
                     "archive": "codegauge-0.1.0-x86_64-unknown-linux-gnu.tar.gz",
-                    "rust_toolchain": "1.97.1",
+                    "rust_toolchain": "1.100.0",
                     "sha256": "0" * 64,
                     "binary_evidence": json.loads(native_evidence.read_text(encoding="utf-8")),
                 }
