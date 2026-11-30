@@ -1,0 +1,172 @@
+name: Linux Build Rehearsal
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: Full lowercase commit SHA reachable from main
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    outputs:
+      commit_sha: ${{ steps.validate.outputs.commit_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Validate and check out the requested main commit
+        id: validate
+        shell: bash
+        env:
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "dispatch this workflow from main" >&2
+            exit 1
+          fi
+          if [[ ! "$COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "commit_sha must be a full lowercase 40-character Git SHA" >&2
+            exit 1
+          fi
+          git fetch --no-tags --unshallow origin main:refs/remotes/origin/main
+          resolved_sha="$(git rev-parse "$COMMIT_SHA^{commit}")"
+          if [[ "$resolved_sha" != "$COMMIT_SHA" ]]; then
+            echo "commit_sha does not resolve to the requested commit" >&2
+            exit 1
+          fi
+          git merge-base --is-ancestor "$COMMIT_SHA" refs/remotes/origin/main
+          git checkout --detach "$COMMIT_SHA"
+          test "$(git rev-parse HEAD)" = "$COMMIT_SHA"
+          printf 'commit_sha=%s\n' "$COMMIT_SHA" >> "$GITHUB_OUTPUT"
+      - name: Install Rust 1.100.0 and Linux target
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup target add --toolchain 1.100.0 x86_64-unknown-linux-gnu
+      - name: Read CodeGauge CLI version
+        id: metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(cargo +1.100.0 metadata --locked --no-deps --format-version 1 | python3 -c '
+          import json
+          import re
+          import sys
+
+          packages = json.load(sys.stdin)["packages"]
+          versions = [package["version"] for package in packages if package["name"] == "codegauge-cli"]
+          if len(versions) != 1 or not re.fullmatch(r"(0|[1-9][0-9]*)\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", versions[0]):
+              raise SystemExit("expected one valid codegauge-cli package version")
+          print(versions[0])
+          ')"
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - name: Build codegauge
+        run: cargo +1.100.0 build --release --locked --package codegauge-cli --bin codegauge --target x86_64-unknown-linux-gnu
+      - name: Verify binary provenance
+        env:
+          VERSION: ${{ steps.metadata.outputs.version }}
+        run: |
+          python3 scripts/verify_release_provenance.py binary \
+            --binary target/x86_64-unknown-linux-gnu/release/codegauge \
+            --version "$VERSION" \
+            --target x86_64-unknown-linux-gnu \
+            --mode native \
+            --evidence-output binary-evidence.json
+      - name: Package archive, checksum, and manifest
+        env:
+          COMMIT_SHA: ${{ steps.validate.outputs.commit_sha }}
+          VERSION: ${{ steps.metadata.outputs.version }}
+        run: |
+          python3 scripts/package_release.py \
+            --binary target/x86_64-unknown-linux-gnu/release/codegauge \
+            --target x86_64-unknown-linux-gnu \
+            --version "$VERSION" \
+            --revision "$COMMIT_SHA" \
+            --rust-toolchain 1.100.0 \
+            --binary-evidence binary-evidence.json \
+            --output-dir release-out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-build-rehearsal-${{ github.run_id }}-${{ github.run_attempt }}
+          path: release-out/
+          if-no-files-found: error
+          retention-days: 14
+
+  smoke:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.build.outputs.commit_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-build-rehearsal-${{ github.run_id }}-${{ github.run_attempt }}
+          path: release-out
+      - name: Verify artifact checksum and manifest revision
+        shell: bash
+        env:
+          EXPECTED_REVISION: ${{ needs.build.outputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_REVISION"
+          manifest="release-out/release-manifest-x86_64-unknown-linux-gnu.json"
+          test -f "$manifest"
+          archive="$(python3 - "$manifest" "$EXPECTED_REVISION" <<'PY'
+          import json
+          import re
+          import sys
+          from pathlib import Path
+
+          manifest_path = Path(sys.argv[1])
+          expected_revision = sys.argv[2]
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          target = "x86_64-unknown-linux-gnu"
+          version = manifest.get("version")
+          if not isinstance(version, str) or not re.fullmatch(
+              r"(0|[1-9][0-9]*)\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", version
+          ):
+              raise SystemExit("manifest has an invalid version")
+          if manifest.get("target") != target:
+              raise SystemExit("manifest target does not match the Linux rehearsal")
+          if manifest.get("source_revision") != expected_revision:
+              raise SystemExit("manifest source revision does not match the validated commit")
+          if manifest.get("rust_toolchain") != "1.100.0":
+              raise SystemExit("manifest Rust toolchain does not match the rehearsal")
+          archive_name = f"codegauge-{version}-{target}.tar.gz"
+          if manifest.get("archive") != archive_name:
+              raise SystemExit("manifest archive name does not match its version and target")
+          digest = manifest.get("sha256")
+          if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+              raise SystemExit("manifest must contain a lowercase SHA-256 digest")
+          archive_path = manifest_path.parent / archive_name
+          sidecar_path = archive_path.with_name(f"{archive_name}.sha256")
+          if not archive_path.is_file() or not sidecar_path.is_file():
+              raise SystemExit("manifest archive or checksum sidecar is missing")
+          recorded_digest, recorded_name = sidecar_path.read_text(encoding="utf-8").split()
+          if recorded_name != archive_name or recorded_digest != digest:
+              raise SystemExit("checksum sidecar does not match the manifest")
+          print(archive_name)
+          PY
+          )"
+          (cd release-out && sha256sum --check "$archive.sha256")
+          test "$(tar -tzf "release-out/$archive")" = "codegauge"
+          mkdir -p release-out/extracted
+          tar -xzf "release-out/$archive" -C release-out/extracted
+          test -x release-out/extracted/codegauge
+      - name: Run Agent Harness smoke test
+        run: python3 tests/agent_harness_smoke.py
+        env:
+          CODEGAUGE_BIN: ${{ github.workspace }}/release-out/extracted/codegauge

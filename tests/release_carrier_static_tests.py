@@ -23,6 +23,7 @@ def run_checks() -> list[str]:
     build = (WORKFLOW_DIR / "release-build.yml").read_text(encoding="utf-8")
     publish = (WORKFLOW_DIR / "release-publish.yml").read_text(encoding="utf-8")
     recovery = (WORKFLOW_DIR / "release-recovery.yml").read_text(encoding="utf-8")
+    rehearsal = (WORKFLOW_DIR / "linux-build-rehearsal.yml").read_text(encoding="utf-8")
 
     plan_upload = recovery.split("- name: Upload planning audit", 1)[1].split(
         "\n  recover:", 1
@@ -233,6 +234,106 @@ def run_checks() -> list[str]:
         errors.append("post-gate publisher must verify the existing canonical release")
     if "gh release create" in build or "gh release create" in carrier:
         errors.append("release creation must remain outside Stage A and the tag carrier")
+
+    if "workflow_dispatch:" not in rehearsal or "commit_sha:" not in rehearsal:
+        errors.append("Linux build rehearsal must require a manual full-SHA input")
+    if "required: true" not in rehearsal or "type: string" not in rehearsal:
+        errors.append("Linux build rehearsal SHA input must be required and typed as a string")
+    if "permissions:\n  contents: read" not in rehearsal or re.search(
+        r"(?m)^\s+[A-Za-z_-]+:\s*write\s*$", rehearsal
+    ):
+        errors.append("Linux build rehearsal must retain read-only token permissions")
+    validation_order = (
+        'if [[ "$GITHUB_REF" != "refs/heads/main" ]]',
+        'if [[ ! "$COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]]',
+        "git fetch --no-tags --unshallow origin main:refs/remotes/origin/main",
+        'resolved_sha="$(git rev-parse "$COMMIT_SHA^{commit}")"',
+        'if [[ "$resolved_sha" != "$COMMIT_SHA" ]]',
+        'git merge-base --is-ancestor "$COMMIT_SHA" refs/remotes/origin/main',
+        'git checkout --detach "$COMMIT_SHA"',
+        'test "$(git rev-parse HEAD)" = "$COMMIT_SHA"',
+        "printf 'commit_sha=%s\\n' \"$COMMIT_SHA\" >> \"$GITHUB_OUTPUT\"",
+        "cargo +1.100.0 build --release --locked --package codegauge-cli --bin codegauge --target x86_64-unknown-linux-gnu",
+    )
+    if any(marker not in rehearsal for marker in validation_order):
+        errors.append("Linux build rehearsal is missing SHA validation, ancestry check, checkout, or exact build command")
+    elif list(map(rehearsal.index, validation_order)) != sorted(
+        map(rehearsal.index, validation_order)
+    ):
+        errors.append("Linux build rehearsal must validate ancestry and check out the SHA before building")
+    if "GITHUB_REF" not in rehearsal or "refs/heads/main" not in rehearsal:
+        errors.append("Linux build rehearsal must be dispatched from main")
+    for marker in (
+        "scripts/verify_release_provenance.py binary",
+        "scripts/package_release.py",
+        "actions/upload-artifact@",
+        "release-manifest-x86_64-unknown-linux-gnu.json",
+    ):
+        if marker not in rehearsal:
+            errors.append(f"Linux build rehearsal is missing required packaging behavior: {marker}")
+
+    if "  build:\n" not in rehearsal or "  smoke:\n" not in rehearsal:
+        errors.append("Linux build rehearsal must use separate build and smoke jobs")
+    else:
+        build_job = rehearsal.split("  build:\n", 1)[1].split("\n  smoke:\n", 1)[0]
+        smoke_job = rehearsal.split("\n  smoke:\n", 1)[1]
+        for marker in (
+            "outputs:\n      commit_sha:",
+            "actions/upload-artifact@",
+            "name: linux-build-rehearsal-${{ github.run_id }}-${{ github.run_attempt }}",
+        ):
+            if marker not in build_job:
+                errors.append(f"Linux rehearsal build job is missing artifact handoff behavior: {marker}")
+        build_checkout_start = build_job.find("- uses: actions/checkout@")
+        if build_checkout_start < 0:
+            errors.append("Linux rehearsal build job is missing its checkout step")
+        elif "persist-credentials: false" not in build_job[build_checkout_start:].split(
+            "\n      - ", 1
+        )[0]:
+            errors.append("Linux rehearsal build checkout must not persist credentials")
+        for marker in (
+            "needs: build",
+            "ref: ${{ needs.build.outputs.commit_sha }}",
+            "actions/download-artifact@",
+            "EXPECTED_REVISION: ${{ needs.build.outputs.commit_sha }}",
+            "sha256sum --check",
+            "source_revision",
+            "tar -xzf",
+            "CODEGAUGE_BIN:",
+            "python3 tests/agent_harness_smoke.py",
+        ):
+            if marker not in smoke_job:
+                errors.append(f"Linux rehearsal smoke job is missing artifact verification behavior: {marker}")
+        smoke_checkout_start = smoke_job.find("- uses: actions/checkout@")
+        if smoke_checkout_start < 0:
+            errors.append("Linux rehearsal smoke job is missing its checkout step")
+        elif "persist-credentials: false" not in smoke_job[smoke_checkout_start:].split(
+            "\n      - ", 1
+        )[0]:
+            errors.append("Linux rehearsal smoke checkout must not persist credentials")
+        try:
+            verify_index = smoke_job.index("Verify artifact checksum and manifest revision")
+            extract_index = smoke_job.index("tar -xzf", verify_index)
+            smoke_index = smoke_job.index("python3 tests/agent_harness_smoke.py", extract_index)
+        except ValueError:
+            pass
+        else:
+            if not verify_index < extract_index < smoke_index:
+                errors.append("Linux rehearsal must verify the artifact before extraction and smoke testing")
+
+    for marker in (
+        "release.yml",
+        "release-on-tag.yml",
+        "release-publish.yml",
+        "release-build.yml",
+        "git tag",
+        "gh release",
+        "cargo publish",
+        "npm publish",
+        "docker push",
+    ):
+        if marker in rehearsal:
+            errors.append(f"Linux build rehearsal must not invoke release or publication behavior: {marker}")
 
     return errors
 
