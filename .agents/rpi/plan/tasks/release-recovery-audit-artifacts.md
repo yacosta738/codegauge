@@ -42,6 +42,7 @@ Ensure every completed release-recovery plan or live reconciliation uploads its 
 - Draft PR [#128](https://github.com/yacosta738/codegauge/pull/128) is open on `fix/release-recovery-audit-artifacts`; hosted run `46372064301` passed Rust/contract quality and npm wrappers on Ubuntu and macOS, including the release-recovery static contract check. It is linked to issue #117 and does not authorize or perform the historical release.
 - A hosted plan-only workflow run remains unavailable before merge because the plan job is restricted to `main`. The local `--plan-only` run verified both audit files and `no_writes: true`; no merge is authorized.
 - Issue #117 received status comment [7271537468](https://github.com/yacosta738/codegauge/issues/117#issuecomment-7271537468) with the plan-only result, artifact fix, expected graph mismatch, and explicit statement that release-route authorization remains pending.
+- The updated issue #117 notes that live recovery uses `RELEASE_PLEASE_TOKEN` to create the canonical tag; the tag push triggers `release-on-tag.yml` with `dry_run: false` and can publish Cargo/npm/OCI. No live execution is authorized until that complete downstream scope is explicitly approved.
 
 ## Status
 
