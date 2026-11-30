@@ -24,6 +24,21 @@ def run_checks() -> list[str]:
     publish = (WORKFLOW_DIR / "release-publish.yml").read_text(encoding="utf-8")
     recovery = (WORKFLOW_DIR / "release-recovery.yml").read_text(encoding="utf-8")
 
+    plan_upload = recovery.split("- name: Upload planning audit", 1)[1].split(
+        "\n  recover:", 1
+    )[0]
+    live_upload = recovery.split("- name: Upload live recovery audit", 1)[1]
+    for label, block, artifacts in (
+        ("planning", plan_upload, ("recovery-audit.json", "recovery-audit.txt")),
+        ("live", live_upload, ("recovery-live-audit.json", "recovery-live-audit.txt")),
+    ):
+        if "path: |" not in block or any(artifact not in block for artifact in artifacts):
+            errors.append(f"{label} recovery audit upload must list JSON and text paths explicitly")
+        if "if-no-files-found: error" not in block:
+            errors.append(f"{label} recovery audit upload must fail if its audit files are missing")
+        if "{json,txt}" in block:
+            errors.append(f"{label} recovery audit upload must not use a brace-glob for output files")
+
     for path in WORKFLOW_DIR.glob("*.yml"):
         text = path.read_text(encoding="utf-8")
         for match in EXTERNAL_USE.finditer(text):

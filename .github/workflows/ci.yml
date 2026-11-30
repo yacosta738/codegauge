@@ -36,6 +36,8 @@ jobs:
         run: python3 tests/bootstrap_checks.py
       - name: Python README checks
         run: python3 tests/readme_checks.py
+      - name: Release recovery workflow contracts
+        run: python3 tests/release_carrier_static_tests.py
 
   npm-wrapper:
     name: npm wrapper (${{ matrix.os }})
