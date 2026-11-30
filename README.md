@@ -45,7 +45,8 @@ codegauge version
 ```
 
 `codegauge --help` (or `-h`) lists the available commands; add `--help` after a subcommand, such as
-`codegauge analyze --help`, to see its options. Help is written to stdout and exits `0`.
+`codegauge analyze --help`, to see its options. Help is written to stdout and exits `0` when printing succeeds.
+If printing help fails, the command exits `1` and may produce no JSON on stdout.
 
 `profiles` prints exactly `jvm-jacoco-v1` followed by `typescript-oxc-istanbul-v2`. `version` prints exactly
 `codegauge 0.3.0` <!-- x-release-please-version -->.
@@ -63,6 +64,7 @@ when no compatible JaCoCo measurements remain. CodeGauge has no PASS/FAIL or thr
 | Exit | Meaning |
 |---:|---|
 | `0` | Complete result or successful help output |
+| `1` | Failure while printing help |
 | `2` | `CLI_ERROR` (arguments or format) |
 | `3` | `INPUT_NOT_FOUND` (missing/unreadable input) |
 | `4` | `UNSUPPORTED_PROFILE` or `UNSUPPORTED_PROVIDER` |
@@ -70,9 +72,9 @@ when no compatible JaCoCo measurements remain. CodeGauge has no PASS/FAIL or thr
 | `6` | `PARTIAL` result or `INCOMPATIBLE_MEASUREMENTS` error |
 | `10` | `INTERNAL_ERROR` |
 
-Every nonzero outcome emits one JSON document on stdout, except `PARTIAL`, which emits one result
-JSON document with exit `6`; diagnostics are stderr-only.
-The public exit mapping is exactly `0/2/3/4/5/6/10`.
+Analysis and argument errors emit one error JSON document on stdout; `PARTIAL` emits one result JSON
+document with exit `6`. Diagnostics go to stderr. For outcomes other than help-print failures, the
+public exit mapping is `0/2/3/4/5/6/10`.
 
 ## Result and error contract
 
