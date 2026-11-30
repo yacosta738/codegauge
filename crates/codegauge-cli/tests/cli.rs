@@ -18,7 +18,16 @@ fn help_is_available_at_the_top_level_and_for_analyze() {
     let (status, stdout, stderr) = run(&["analyze", "--help"]);
     assert_eq!(status, 0, "stdout: {stdout}\nstderr: {stderr}");
     assert!(stderr.is_empty());
-    for text in ["Usage:", "--profile", "--input", "--format"] {
+    for text in [
+        "Usage:",
+        "--profile",
+        "jvm-jacoco-v1",
+        "typescript-oxc-istanbul-v2",
+        "--input",
+        "ROLE=PATH",
+        "--format",
+        "json",
+    ] {
         assert!(stdout.contains(text), "missing {text:?} in analyze help:\n{stdout}");
     }
 }

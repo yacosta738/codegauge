@@ -72,9 +72,10 @@ when no compatible JaCoCo measurements remain. CodeGauge has no PASS/FAIL or thr
 | `6` | `PARTIAL` result or `INCOMPATIBLE_MEASUREMENTS` error |
 | `10` | `INTERNAL_ERROR` |
 
-Analysis and argument errors emit one error JSON document on stdout; `PARTIAL` emits one result JSON
-document with exit `6`. Diagnostics go to stderr. For outcomes other than help-print failures, the
-public exit mapping is `0/2/3/4/5/6/10`.
+Every nonzero outcome emits one JSON document on stdout, except when printing help fails; `PARTIAL`
+emits one result JSON document with exit `6`. Diagnostics are stderr-only. If printing help fails,
+the CLI reports the I/O error to stderr and exits `1`; stdout may contain no JSON. For all other
+outcomes, the public exit mapping remains exactly `0/2/3/4/5/6/10`.
 
 ## Result and error contract
 
