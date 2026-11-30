@@ -146,8 +146,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-recovery-plan-audit
-          path: recovery-audit.{json,txt}
-          if-no-files-found: ignore
+          path: |
+            recovery-audit.json
+            recovery-audit.txt
+          if-no-files-found: error
 
   recover:
     needs: plan
@@ -200,5 +202,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-recovery-live-audit
-          path: recovery-live-audit.{json,txt}
-          if-no-files-found: ignore
+          path: |
+            recovery-live-audit.json
+            recovery-live-audit.txt
+          if-no-files-found: error
