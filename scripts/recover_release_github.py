@@ -245,7 +245,7 @@ def _validate_manifest(
 
 def _validate_dockerfile(text: str, label: str) -> None:
     required_markers = (
-        "FROM rust:1.97.1-alpine@sha256:",
+        "FROM rust:1.100.0-alpine3.21@sha256:9ebb58cb22e0b1d959d5cb58de06e8e45b67760c80eaccaf8b7bbc4dfc6c1be9",
         "FROM alpine:3.24@sha256:",
         "ARG CODEGAUGE_VERSION",
         "ARG CODEGAUGE_REVISION",

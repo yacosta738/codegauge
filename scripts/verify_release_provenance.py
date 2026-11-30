@@ -379,7 +379,11 @@ def validate_historical_provenance(
     if not dockerfile.is_file():
         raise ProvenanceError("Dockerfile is required for release provenance")
     dockerfile_text = dockerfile.read_text(encoding="utf-8")
-    if "FROM rust:1.97.1-alpine@sha256:" not in dockerfile_text or "FROM alpine:3.24@sha256:" not in dockerfile_text:
+    if (
+        "FROM rust:1.100.0-alpine3.21@sha256:9ebb58cb22e0b1d959d5cb58de06e8e45b67760c80eaccaf8b7bbc4dfc6c1be9"
+        not in dockerfile_text
+        or "FROM alpine:3.24@sha256:" not in dockerfile_text
+    ):
         raise ProvenanceError("Dockerfile base images must use immutable digests")
     if "ARG CODEGAUGE_VERSION" not in dockerfile_text or "ARG CODEGAUGE_REVISION" not in dockerfile_text:
         raise ProvenanceError("Dockerfile must expose version and immutable revision build arguments")
@@ -458,7 +462,7 @@ def publication_order(workflow: str) -> tuple[str, ...]:
     if not isinstance(workflow, str):
         raise ProvenanceError("publication workflow must be text")
     positions = {
-        "cargo": workflow.find("cargo publish -p"),
+        "cargo": workflow.find('cargo +"$RUST_TOOLCHAIN" publish -p'),
         "npm": workflow.find("npm publish"),
         "oci": workflow.find("docker push"),
     }
@@ -1762,7 +1766,7 @@ def validate_archive_manifest(path: Path, version: str, source_revision: str) ->
         raise ProvenanceError(f"{path.name} version drift")
     if manifest.get("source_revision") != source_revision:
         raise ProvenanceError(f"{path.name} immutable source revision drift")
-    if manifest.get("rust_toolchain") != "1.97.1":
+    if manifest.get("rust_toolchain") != "1.100.0":
         raise ProvenanceError(f"{path.name} Rust toolchain drift")
     if target not in TARGET_EXTENSIONS:
         raise ProvenanceError(f"{path.name} contains an unapproved target")

@@ -41,7 +41,7 @@ env:
   RELEASE_URL: ${{ inputs.release_url }}
   DRY_RUN: ${{ inputs.dry_run }}
   RECOVERY: ${{ inputs.recovery }}
-  RUST_TOOLCHAIN: 1.97.1
+  RUST_TOOLCHAIN: 1.100.0
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -53,8 +53,8 @@ jobs:
         with:
           ref: ${{ inputs.release_sha }}
           fetch-depth: 0
-      - name: Install Rust 1.97.1
-        run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Install Rust 1.100.0
+        run: rustup toolchain install 1.100.0 --profile minimal
       - name: Verify canonical tag provenance and synchronized metadata
         env:
           GH_TOKEN: ${{ github.token }}
@@ -81,7 +81,7 @@ jobs:
           if [[ "$DRY_RUN" == "true" ]]; then args+=(--dry-run); fi
           python3 scripts/verify_release_provenance.py "${args[@]}"
       - name: Validate locked Cargo metadata
-        run: cargo +1.97.1 metadata --locked --format-version 1
+        run: cargo +1.100.0 metadata --locked --format-version 1
 
   quality:
     needs: release-preflight
@@ -92,12 +92,12 @@ jobs:
         with:
           ref: ${{ inputs.release_sha }}
           fetch-depth: 0
-      - name: Install Rust 1.97.1
-        run: rustup toolchain install 1.97.1 --profile minimal --component rustfmt,clippy
-      - run: cargo +1.97.1 metadata --locked --format-version 1
-      - run: cargo +1.97.1 test --workspace --locked
-      - run: cargo +1.97.1 fmt --all -- --check
-      - run: cargo +1.97.1 clippy --workspace --all-targets --locked -- -D warnings
+      - name: Install Rust 1.100.0
+        run: rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy
+      - run: cargo +1.100.0 metadata --locked --format-version 1
+      - run: cargo +1.100.0 test --workspace --locked
+      - run: cargo +1.100.0 fmt --all -- --check
+      - run: cargo +1.100.0 clippy --workspace --all-targets --locked -- -D warnings
       - run: python3 tests/bootstrap_checks.py
       - run: python3 tests/readme_checks.py
       - run: python3 tests/distribution_checks.py
@@ -144,14 +144,14 @@ jobs:
       - name: Install target and toolchain
         shell: bash
         run: |
-          rustup toolchain install 1.97.1 --profile minimal
-          rustup target add --toolchain 1.97.1 "${{ matrix.target }}"
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup target add --toolchain 1.100.0 "${{ matrix.target }}"
           if [[ "${{ matrix.target }}" =~ musl$ ]]; then
             sudo apt-get update
             sudo apt-get install --yes musl-tools
           fi
       - name: Build codegauge
-        run: cargo +1.97.1 build --release --locked --package codegauge-cli --bin codegauge --target "${{ matrix.target }}"
+        run: cargo +1.100.0 build --release --locked --package codegauge-cli --bin codegauge --target "${{ matrix.target }}"
       - name: Assert codegauge version and codegauge profiles
         shell: bash
         run: |
@@ -202,20 +202,20 @@ jobs:
       - name: Package all runtime crates
         run: |
           set -euo pipefail
-          cargo package --locked -p codegauge-model
-          cargo package --locked -p codegauge-core --config 'patch.crates-io.codegauge-model.path="crates/codegauge-model"'
-          cargo package --locked -p codegauge-application \
+          cargo +1.100.0 package --locked -p codegauge-model
+          cargo +1.100.0 package --locked -p codegauge-core --config 'patch.crates-io.codegauge-model.path="crates/codegauge-model"'
+          cargo +1.100.0 package --locked -p codegauge-application \
             --config 'patch.crates-io.codegauge-model.path="crates/codegauge-model"' \
             --config 'patch.crates-io.codegauge-core.path="crates/codegauge-core"'
-          cargo package --locked -p codegauge-provider-jacoco \
+          cargo +1.100.0 package --locked -p codegauge-provider-jacoco \
             --config 'patch.crates-io.codegauge-model.path="crates/codegauge-model"' \
             --config 'patch.crates-io.codegauge-core.path="crates/codegauge-core"' \
             --config 'patch.crates-io.codegauge-application.path="crates/codegauge-application"'
-          cargo package --locked -p codegauge-provider-typescript \
+          cargo +1.100.0 package --locked -p codegauge-provider-typescript \
             --config 'patch.crates-io.codegauge-model.path="crates/codegauge-model"' \
             --config 'patch.crates-io.codegauge-core.path="crates/codegauge-core"' \
             --config 'patch.crates-io.codegauge-application.path="crates/codegauge-application"'
-          cargo package --locked -p codegauge-cli \
+          cargo +1.100.0 package --locked -p codegauge-cli \
             --config 'patch.crates-io.codegauge-model.path="crates/codegauge-model"' \
             --config 'patch.crates-io.codegauge-core.path="crates/codegauge-core"' \
             --config 'patch.crates-io.codegauge-application.path="crates/codegauge-application"' \
@@ -247,7 +247,7 @@ jobs:
           merge-multiple: true
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24.20.0
+          node-version: 24.22.3
       - name: Verify every archive sidecar before extraction
         run: |
           set -euo pipefail
@@ -269,7 +269,7 @@ jobs:
           for path in manifests:
               manifest = json.loads(path.read_text(encoding="utf-8"))
               assert manifest["source_revision"] == os.environ["SOURCE_REVISION"]
-              assert manifest["rust_toolchain"] == "1.97.1"
+              assert manifest["rust_toolchain"] == "1.100.0"
           PY
       - name: Generate npm platform package payloads
         run: |

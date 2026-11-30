@@ -49,6 +49,27 @@ fn accepts_official_jacoco_report_without_resolving_its_dtd() {
 }
 
 #[test]
+fn accepts_kover_use_jacoco_report_as_jvm_jacoco() {
+    let report = collect(include_bytes!(
+        "../../../fixtures/kover/usejacoco-report.xml"
+    ))
+    .expect("Kover useJacoco report is valid JaCoCo input");
+
+    assert!(report.diagnostics.is_empty());
+    assert_eq!(report.symbols.len(), 3);
+    for (id, complexity, coverage) in [
+        ("java:fixture/Sample#<init>()V", 1.0, 1.0),
+        ("java:fixture/Sample#branch(Z)I", 2.0, 1.0),
+        ("java:fixture/Sample#simple()I", 1.0, 1.0),
+    ] {
+        let symbol = one(&report, id);
+        assert_eq!(symbol.complexity.as_ref().unwrap().value, complexity);
+        assert_eq!(symbol.coverage.as_ref().unwrap().ratio, coverage);
+        assert!(symbol.symbol.id().starts_with("java:fixture/Sample#"));
+    }
+}
+
+#[test]
 fn jvm_descriptor_requires_exactly_one_coverage_input() {
     let provider = codegauge_provider_jacoco::JacocoProvider::new();
     let descriptor =
@@ -169,9 +190,17 @@ fn malformed_hostile_encoding_bom_and_limits_follow_the_boundary() {
         invalid(fixture(name));
     }
     invalid(b"<report>&xxe;</report>");
+    invalid(b"<report><class name=\"C&xxe;\"/></report>");
+    invalid(b"<report><class name=\"C&amp;D\"/></report>");
+    invalid(b"<report><class name=\"C\" name=\"D\"/></report>");
+    invalid(b"<?xml version=\"1.0\" encoding=utf-8?><report/>");
+    invalid(b"<?xml version=\"1.0\" encoding=\"UTF-8?><report/>");
     let mut bom = vec![0xef, 0xbb, 0xbf];
     bom.extend_from_slice(fixture("valid"));
-    assert_eq!(collect(&bom).unwrap().symbols.len(), 10);
+    let with_bom = collect(&bom).unwrap();
+    let without_bom = collect(fixture("valid")).unwrap();
+    assert_eq!(with_bom, without_bom);
+    assert_eq!(with_bom.symbols.len(), 10);
 
     let groups = "<group>".repeat(129);
     let closing_groups = "</group>".repeat(129);
@@ -189,6 +218,62 @@ fn malformed_hostile_encoding_bom_and_limits_follow_the_boundary() {
         .collect::<String>();
     invalid(format!("<report><class name=\"C\"><method name=\"m\" desc=\"()V\">{counters}</method></class></report>").as_bytes());
     invalid(&vec![b' '; 64 * 1024 * 1024 + 1]);
+}
+
+#[test]
+fn whitespace_text_and_cdata_are_accepted_but_content_is_rejected() {
+    let body = r#"<class name="C"><method name="m" desc="()V"><counter type="COMPLEXITY" missed="0" covered="1"/><counter type="INSTRUCTION" missed="0" covered="1"/></method></class>"#;
+    let with_whitespace = format!("<report>\n<![CDATA[   ]]>{body}</report>");
+    let without_whitespace = format!("<report>{body}</report>");
+    let actual =
+        collect(with_whitespace.as_bytes()).expect("whitespace text and CDATA are allowed");
+    let expected = collect(without_whitespace.as_bytes()).expect("valid JaCoCo report");
+    assert_eq!(actual, expected);
+
+    invalid(b"<report>unexpected</report>");
+    invalid(b"<report><![CDATA[unexpected]]></report>");
+}
+
+#[test]
+fn numeric_references_in_element_content_are_rejected() {
+    invalid(b"<report>&#65;</report>");
+    invalid(b"<report>&#x41;</report>");
+}
+
+#[test]
+fn attribute_count_and_byte_limits_are_inclusive() {
+    let method = r#"<method name="m" desc="()V"><counter type="COMPLEXITY" missed="0" covered="1"/><counter type="INSTRUCTION" missed="0" covered="1"/></method>"#;
+    let prefix = r#"<report><class name="C""#;
+
+    let within_count = (0..63)
+        .map(|index| format!(" a{index}=\"x\""))
+        .collect::<String>();
+    let accepted = format!("{prefix}{within_count}>{method}</class></report>");
+    assert_eq!(collect(accepted.as_bytes()).unwrap().symbols.len(), 1);
+
+    let over_count = (0..64)
+        .map(|index| format!(" a{index}=\"x\""))
+        .collect::<String>();
+    let rejected = format!("{prefix}{over_count}>{method}</class></report>");
+    invalid(rejected.as_bytes());
+
+    let max_value = "x".repeat(4096);
+    let accepted =
+        format!("<report><class name=\"C\" note=\"{max_value}\">{method}</class></report>");
+    assert_eq!(collect(accepted.as_bytes()).unwrap().symbols.len(), 1);
+
+    let over_value = "x".repeat(4097);
+    let rejected =
+        format!("<report><class name=\"C\" note=\"{over_value}\">{method}</class></report>");
+    invalid(rejected.as_bytes());
+
+    let max_key = "a".repeat(4096);
+    let accepted = format!("<report><class name=\"C\" {max_key}=\"x\">{method}</class></report>");
+    assert_eq!(collect(accepted.as_bytes()).unwrap().symbols.len(), 1);
+
+    let over_key = "a".repeat(4097);
+    let rejected = format!("<report><class name=\"C\" {over_key}=\"x\">{method}</class></report>");
+    invalid(rejected.as_bytes());
 }
 
 #[test]

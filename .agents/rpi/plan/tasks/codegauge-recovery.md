@@ -23,10 +23,11 @@ Stabilize CodeGauge, verify its correctness and distribution, and prepare a dete
 - [x] **RPI-004 — Restore OXC property-key identity.** Preserve the `0.147.0` baseline for lone-surrogate and U+FFFD keys. PR #103 merged as `3373667`; issue #95 is closed.
 - [ ] **RPI-005 — Resolve quick-xml PR #76.** PR #76 was closed after the replacement implementation and QA Stack #109 (draft PRs #105–#108) passed hosted checks. The stack remains unmerged and must be completed bottom-up after authorization.
 - [ ] **RPI-006 — Complete remaining dependency governance.** Review the live dashboard and Renovate grouping; Maven grouping is in draft PR #110, and OXC 0.160/MSRV work is tracked separately in RPI-009.
-- [ ] **RPI-007 — Verify release readiness without publication.** Reconcile tags/releases/registries and rehearse recovery without mutations. A corrected `v0.3.0` plan-only run returned `planned`, `no_writes: true`, and only the canonical-tag/GitHub-Release operations; the 13-to-14 graph difference is expected. Issue #117 requests authorization for that exact operation or deferral. No live release action is authorized.
-- [x] **RPI-008 — Prepare Agent Harness integration.** Stack PRs #119–#122 contain the contract, local example/smoke/CI, and verification/QA. Hosted checks passed; the stack remains unmerged and issue #118 stays open.
+- [ ] **RPI-007 — Verify release readiness without publication.** Reconcile tags/releases/registries and rehearse recovery without mutations. The historical `v0.3.0` binary and its own provenance verifier pass locally for `aarch64-apple-darwin`. A canonical tag push triggers Cargo/npm/OCI publication; issue #117 requires explicit authorization for all downstream effects before live action.
+- PR #128 fixes release audit artifact retention and adds a CI regression guard; hosted checks passed. Issue #117 records the no-write rehearsal, the tag-triggered publication workflow, and the maintainer decision required.
+- [ ] **RPI-008 — Prepare Agent Harness integration.** Stack PRs #119–#122 contain the contract, local example/smoke/CI, and verification/QA. Hosted checks passed; the stack remains unmerged and issue #118 stays open.
 - [ ] **RPI-009 — Upgrade OXC 0.160 with a safe Rust MSRV.** Coordinate all six crates with MSRV `1.98.1` and build toolchain `1.100.0`; Stack #114 draft PRs #112/#113/#115/#116 pass hosted checks but remain unmerged. Issue #111 tracks the migration.
-- [ ] **RPI-010 — Preserve release recovery audit evidence.** Ensure plan/live audit JSON and text are uploaded as artifacts by the gated workflow. Tracked by #117; no live action is included.
+- [ ] **RPI-010 — Preserve release recovery audit evidence.** Ensure plan/live audit JSON and text are uploaded by the gated workflow. Draft PR #128 passed hosted checks; it remains unmerged and performs no release action.
 
 ## Acceptance Criteria
 
@@ -43,14 +44,14 @@ Stabilize CodeGauge, verify its correctness and distribution, and prepare a dete
 - PR #101 merged the OpenSpec migration and the OXC `0.158.0` dependency upgrade. The migration preserved 23 historical files byte-for-byte; the SDD config now reflects the seven-crate workspace and current tests.
 - PR #103 restored baseline property-key identity for OXC `0.158.0` and merged; issue #95 is closed.
 - Issue #102, created for the SDD migration after PR #101 had already merged it, was closed to avoid duplicate work.
-- PR #76 was closed after the quick-xml 0.42.0 implementation was delivered as Stack #109 (draft PRs #105–#108); all hosted checks passed, but the stack remains unmerged.
-- PR #99 merged Renovate dashboard configuration. Draft PR #110 groups Maven plugins and preserves the existing JUnit fixture group; validation and effective dry-run passed.
+- PR #76 was closed after the quick-xml `0.42.0` implementation was delivered as Stack #109 (draft PRs #105–#108); all hosted checks passed, but the stack remains unmerged.
+- PR #99 merged Renovate dashboard configuration. Draft PR #110 groups Maven plugins and preserves the existing JUnit fixture group; strict validation, effective dry-run, and hosted checks passed.
 - OXC/MSRV Stack #114 has four draft PRs (#112, #113, #115, #116), all hosted checks pass and no layer was merged.
-- Historical `v0.3.0` plan-only recovery returned `planned` with `no_writes: true`; its only intended operations are the canonical tag and GitHub Release. Issue #117 records the required maintainer decision and the audit artifact follow-up.
-- No public GitHub tags/releases or six Cargo/seven npm packages were found in the 2026-11-28 audit; GHCR remains unverified due anonymous access denial.
-- Current `main` uses OXC `0.158.0` and Rust `1.97.1`. OXC `0.160.0` requires Rust `1.98.0`; `1.98.1` is the safe MSRV and `1.100.0` is the build toolchain.
+- No public GitHub tags/releases or six Cargo/seven npm packages were found; GHCR remains unverified due anonymous access denial.
+- Current `main` uses OXC `0.158.0` and Rust `1.97.1`; OXC `0.160.0` requires Rust `1.98.0`, and the safe MSRV proposal is `1.98.1` with build toolchain `1.100.0`.
 - Preserve the pre-existing untracked `.agents/rpi/plan/tasks/codegauge-p0-revival.md` and `fixtures/typescript/vitest/coverage/coverage-final.json`; do not stage or modify them.
 - Engram is unavailable in this session; do not claim a memory mirror.
+- Issue #117 records that the historical v0.3.0 binary reports `jvm-jacoco-v1` while its immutable verifier expects `java-jacoco-v1`; its tag would also trigger Cargo/npm/OCI publication. The corrected plan-only rehearsal wrote no remote resources.
 
 ## Status
 
@@ -58,4 +59,4 @@ Working
 
 ## Next Action
 
-Reconcile PR #76 against current `main`, reproduce the `quick-xml 0.42.0` API break on an independent branch, and add focused JaCoCo regression tests before source changes.
+Review current dependency PRs #123–#127 and Maven policy PR #110; keep all stacks unmerged until you authorize integration. Issue #117 still needs a maintainer decision because the historical binary fails its profile provenance gate and its tag triggers package publication.
