@@ -18,11 +18,11 @@ Define the versioned CLI contract, provide a working direct-consumer example, an
 
 ## Work Items
 
-- [ ] **RPI-008.1 — Specify the consumer contract.** Document capability discovery, profiles, explicit inputs, result/error schemas, exit codes, partial evidence, provenance, and before/after runs.
-- [ ] **RPI-008.2 — Provide a direct CLI example.** Show an Agent Harness shell call with an explicit binary path, fixture inputs, JSON result handling, and no embedded policy decision.
-- [ ] **RPI-008.3 — Add a reproducible smoke test.** Exercise JaCoCo `COMPLETE` / result v1, TypeScript Istanbul `PARTIAL` / result v2, error schema/exit code, input digests, and deterministic outputs.
-- [ ] **RPI-008.4 — Evaluate MCP.** Compare direct CLI invocation with an MCP adapter and document why a new server is or is not justified.
-- [ ] **RPI-008.5 — Integrate into CI and deliver.** Run the smoke test in CI using the locked Rust toolchain; publish a focused draft PR with validation and decision evidence.
+- [x] **RPI-008.1 — Specify the consumer contract.** Document capability discovery, profiles, explicit inputs, result/error schemas, exit codes, partial evidence, provenance, and before/after runs.
+- [x] **RPI-008.2 — Provide a direct CLI example.** Show an Agent Harness shell call with an explicit binary path, fixture inputs, JSON result handling, and no embedded policy decision.
+- [x] **RPI-008.3 — Add a reproducible smoke test.** Exercise JaCoCo `COMPLETE` / result v1, TypeScript Istanbul `PARTIAL` / result v2, error schema/exit code, input digests, and deterministic outputs.
+- [x] **RPI-008.4 — Evaluate MCP.** Compare direct CLI invocation with an MCP adapter and document why a new server is or is not justified.
+- [x] **RPI-008.5 — Integrate into CI and deliver.** Run the smoke test in CI using the locked Rust toolchain; publish a focused draft PR with validation and decision evidence.
 
 ## Acceptance Criteria
 
@@ -43,6 +43,10 @@ Define the versioned CLI contract, provide a working direct-consumer example, an
 - The CLI requires explicit `--profile` and `--input role=path` arguments. `PARTIAL` and `INCOMPATIBLE_MEASUREMENTS` both use exit `6`; consumers must inspect the result schema and `analysis.status`.
 - Existing fixtures and tests provide JaCoCo `COMPLETE` / result v1 and Istanbul `PARTIAL` / result v2 with structured omissions and per-input SHA-256 provenance; timestamp is the only nondeterministic result field.
 - GitHub release/tag queries returned empty lists and npm returned 404 for the wrapper and six platform packages; crates.io availability is unverified due API `403`.
+- Stack layer 3 draft PR [#121](https://github.com/yacosta738/codegauge/pull/121) implements the README, offline smoke test, and CI step; hosted run `46313458169` passed Rust/contract quality and npm wrappers on Ubuntu/macOS. No merge occurred.
+- Stack layer 4 draft PR [#122](https://github.com/yacosta738/codegauge/pull/122) at head `2c45f72` records verification/QA and the `qa` state; it is based on PR #121. Hosted run `46387269929` passed all three jobs. No merge occurred.
+- Stack layers 1 and 2 (PRs #119 and #120) are draft and passed hosted checks on their initial heads. No merge occurred; recheck current heads after the RPI update.
+- GitHub Stack #129 links PRs #119–#122 bottom-up with the intended bases; all four PRs are draft and unmerged.
 - Engram is unavailable in this session; do not claim a memory mirror.
 
 ## Status
@@ -51,4 +55,4 @@ Working
 
 ## Next Action
 
-Layer 1 records the integration RPI task, exploration, and proposal. Continue with the delta spec, design, and vertical-slice tasks in layer 2; no source or Agent Harness edits belong in layer 1.
+PR #122 hosted CI is green; keep all four drafts unmerged until authorized. Continue with the remaining release and dependency work using non-mutating checks and do not modify Agent Harness or add MCP.
