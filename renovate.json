@@ -105,6 +105,26 @@
       "automerge": false
     },
     {
+      "description": "Group compatible Maven plugins and extensions",
+      "matchManagers": [
+        "maven"
+      ],
+      "matchDepTypes": [
+        "build"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "matchIsBreaking": false,
+      "groupName": "Maven plugins (non-breaking)",
+      "groupSlug": "maven-plugins-non-breaking",
+      "addLabels": [
+        "dependencies"
+      ],
+      "automerge": false
+    },
+    {
       "description": "Group compatible GitHub Actions and reusable workflow updates without absorbing Node or runner versions",
       "matchManagers": [
         "github-actions"

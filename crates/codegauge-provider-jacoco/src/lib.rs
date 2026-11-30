@@ -120,11 +120,11 @@ impl<'a> Parser<'a> {
                 Event::Empty(e) => self.element(&e, true)?,
                 Event::End(e) => self.end(&e)?,
                 Event::DocType(doctype)
-                    if doctype.as_ref()
+                    if doctype.as_ref().as_bytes()
                         == b"report PUBLIC \"-//JACOCO//DTD Report 1.1//EN\" \"report.dtd\"" => {}
                 Event::DocType(_) | Event::GeneralRef(_) => return Err(bad()),
-                Event::Text(e) => self.text(e.as_ref())?,
-                Event::CData(e) => self.text(e.as_ref())?,
+                Event::Text(e) => self.text(e.as_ref().as_bytes())?,
+                Event::CData(e) => self.text(e.as_ref().as_bytes())?,
                 Event::Decl(_) | Event::Comment(_) | Event::PI(_) => {}
             }
         }
@@ -137,7 +137,7 @@ impl<'a> Parser<'a> {
     }
 
     fn element(&mut self, element: &BytesStart<'_>, empty: bool) -> Result<(), ProviderError> {
-        let tag = element.name().as_ref().to_vec();
+        let tag = element.name().as_ref().as_bytes().to_vec();
         self.hierarchy(&tag, empty)?;
         attr(element, b"\0")?;
         self.root(&tag)?;
@@ -218,7 +218,7 @@ impl<'a> Parser<'a> {
     }
 
     fn end(&mut self, e: &quick_xml::events::BytesEnd<'_>) -> Result<(), ProviderError> {
-        let binding = e.name(); let name = binding.as_ref();
+        let binding = e.name(); let name = binding.as_ref().as_bytes();
         let open = self.stack.pop().ok_or_else(bad)?;
         if open.as_slice() != name { return Err(bad()); }
         match name { b"method" => self.finish(), b"class" => self.class = None, _ => {} }
@@ -249,7 +249,7 @@ fn attr(e: &BytesStart<'_>, wanted: &[u8]) -> Result<Option<String>, ProviderErr
     let mut seen = HashSet::new(); let mut found = None;
     for item in e.attributes() {
         if seen.len() >= 64 { return Err(bad()); }
-        let a = item.map_err(|_| bad())?; let key = a.key.as_ref(); let raw = a.value.as_ref();
+        let a = item.map_err(|_| bad())?; let key = a.key.as_ref().as_bytes(); let raw = a.value.as_ref().as_bytes();
         if key.len() > 4096 || raw.len() > 4096 || !seen.insert(key.to_vec()) || forbidden(raw) { return Err(bad()); }
         let value = a
             .normalized_value(quick_xml::XmlVersion::Implicit1_0)
