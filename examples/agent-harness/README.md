@@ -7,7 +7,7 @@ CodeGauge measures coverage evidence for each declared artifact. Agent Harness o
 From the CodeGauge repository root, build with the locked Rust toolchain and select the binary:
 
 ```sh
-cargo +1.97.1 build --locked -p codegauge-cli --bin codegauge
+cargo build --locked -p codegauge-cli --bin codegauge
 export CODEGAUGE_BIN="$PWD/target/debug/codegauge"
 ```
 
