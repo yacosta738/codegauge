@@ -22,8 +22,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install Rust 1.100.0
-        run: rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy
+      - name: Install Rust 1.100.1
+        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
       - name: Cargo metadata
         run: cargo metadata --locked --format-version 1
       - name: Cargo tests
