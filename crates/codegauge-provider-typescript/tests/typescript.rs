@@ -250,6 +250,27 @@ fn discovers_callable_kinds_with_normalized_paths_and_unique_span_ids() {
 }
 
 #[test]
+fn discovers_object_literal_methods_and_accessors() {
+    let source = r#"const object = { method() {}, get value() { return 1; }, set value(next: number) { void next; } };"#;
+    let allocator = Allocator::default();
+    let parsed = parse_source(&allocator, source, SourceType::ts()).expect("valid TypeScript");
+    let callables = collect_callables(&parsed, "src/object.ts");
+    let identities = callables
+        .iter()
+        .map(|callable| (callable.name.as_str(), callable.kind))
+        .collect::<Vec<_>>();
+
+    assert_eq!(
+        identities,
+        vec![
+            ("method", CallableKind::Method),
+            ("value", CallableKind::Getter),
+            ("value", CallableKind::Setter),
+        ]
+    );
+}
+
+#[test]
 fn callable_spans_are_utf8_byte_ranges() {
     let allocator = Allocator::default();
     let parsed = parse_source(&allocator, SOURCE, SourceType::ts()).expect("valid TypeScript");

@@ -1,7 +1,7 @@
 use crate::parser::ParsedSource;
 use oxc_ast::ast::{
-    ArrowFunctionExpression, Expression, Function, MethodDefinition, MethodDefinitionKind,
-    ObjectProperty, PropertyKey, PropertyKind,
+    ArrowFunctionExpression, Function, MethodDefinition, MethodDefinitionKind, ObjectMethodKind,
+    ObjectMethodProperty, PropertyKey,
 };
 use oxc_ast_visit::{Visit, walk};
 use oxc_span::{GetSpan, Span as OxcSpan};
@@ -149,24 +149,16 @@ impl<'a> Visit<'a> for CallableVisitor {
         walk::walk_method_definition(self, method);
     }
 
-    fn visit_object_property(&mut self, property: &ObjectProperty<'a>) {
-        if let Expression::FunctionExpression(function) = &property.value {
-            let kind = match property.kind {
-                PropertyKind::Get => Some(CallableKind::Getter),
-                PropertyKind::Set => Some(CallableKind::Setter),
-                PropertyKind::Init if property.method => Some(CallableKind::Method),
-                PropertyKind::Init => None,
-            };
-            if let (Some(kind), Some(body)) = (kind, function.body.as_ref()) {
-                self.push_callable(
-                    property_key_name(&property.key),
-                    kind,
-                    property.span.into(),
-                    body.span.into(),
-                );
-            }
+    fn visit_object_method_property(&mut self, property: &ObjectMethodProperty<'a>) {
+        if let Some(body) = property.value.body.as_ref() {
+            self.push_callable(
+                property_key_name(&property.key),
+                object_method_kind(property.kind),
+                property.span.into(),
+                body.span.into(),
+            );
         }
-        walk::walk_object_property(self, property);
+        walk::walk_object_method_property(self, property);
     }
 }
 
@@ -194,6 +186,14 @@ fn method_kind(kind: MethodDefinitionKind) -> CallableKind {
         MethodDefinitionKind::Method => CallableKind::Method,
         MethodDefinitionKind::Get => CallableKind::Getter,
         MethodDefinitionKind::Set => CallableKind::Setter,
+    }
+}
+
+fn object_method_kind(kind: ObjectMethodKind) -> CallableKind {
+    match kind {
+        ObjectMethodKind::Method => CallableKind::Method,
+        ObjectMethodKind::Get => CallableKind::Getter,
+        ObjectMethodKind::Set => CallableKind::Setter,
     }
 }
 
