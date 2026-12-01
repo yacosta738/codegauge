@@ -32,6 +32,12 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Cargo Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Build CodeGauge CLI with the locked Rust toolchain
+        run: cargo build --locked -p codegauge-cli --bin codegauge
+      - name: Agent Harness CLI smoke test
+        run: python3 tests/agent_harness_smoke.py
+        env:
+          CODEGAUGE_BIN: target/debug/codegauge
       - name: Python bootstrap checks
         run: python3 tests/bootstrap_checks.py
       - name: Python README checks
@@ -51,10 +57,6 @@ jobs:
         run: cargo +1.98.1 check --workspace --locked
       - name: Build CodeGauge CLI with the MSRV
         run: cargo +1.98.1 build --locked -p codegauge-cli --bin codegauge
-      - name: Agent Harness CLI smoke test
-        run: python3 tests/agent_harness_smoke.py
-        env:
-          CODEGAUGE_BIN: target/debug/codegauge
 
   npm-wrapper:
     name: npm wrapper (${{ matrix.os }})
