@@ -54,8 +54,8 @@ def main() -> int:
     manifest = ROOT / "Cargo.toml"
     if not toolchain.is_file():
         errors.append("missing rust-toolchain.toml")
-    elif "1.100.0" not in toolchain.read_text(encoding="utf-8"):
-        errors.append("rust-toolchain.toml must pin Rust 1.100.0")
+    elif "1.100.1" not in toolchain.read_text(encoding="utf-8"):
+        errors.append("rust-toolchain.toml must pin Rust 1.100.1")
     if not lockfile.is_file():
         errors.append("missing committed Cargo.lock")
 
