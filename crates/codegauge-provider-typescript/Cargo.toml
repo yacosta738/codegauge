@@ -1,6 +1,6 @@
 [package]
 name = "codegauge-provider-typescript"
-version = "0.3.0"
+version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -10,8 +10,8 @@ description = "Bounded TypeScript Oxc/Istanbul provider for CodeGauge"
 exclude = ["tests/**"]
 
 [dependencies]
-codegauge-application = { version = "0.3.0", path = "../codegauge-application" }
-codegauge-model = { version = "0.3.0", path = "../codegauge-model" }
+codegauge-application = { version = "0.4.0", path = "../codegauge-application" }
+codegauge-model = { version = "0.4.0", path = "../codegauge-model" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 oxc_allocator = { workspace = true }
