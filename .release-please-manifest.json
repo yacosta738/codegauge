@@ -1,5 +1,5 @@
 {
-  ".": "0.4.0",
+  ".": "0.4.1",
   "crates/codegauge-model": "0.4.0",
   "crates/codegauge-core": "0.4.0",
   "crates/codegauge-application": "0.4.0",

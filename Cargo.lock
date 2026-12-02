@@ -96,7 +96,7 @@ checksum = "c8d4a3bb8b1e0c1050499d1815f5ab16d04f0959b233085fb31653fbfc9d98f9"
 
 [[package]]
 name = "codegauge-application"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "codegauge-core",
  "codegauge-model",
@@ -106,7 +106,7 @@ dependencies = [
 
 [[package]]
 name = "codegauge-cli"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "clap",
  "codegauge-application",
@@ -131,14 +131,14 @@ dependencies = [
 
 [[package]]
 name = "codegauge-core"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "codegauge-model",
 ]
 
 [[package]]
 name = "codegauge-model"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "schemars",
  "serde",
@@ -147,7 +147,7 @@ dependencies = [
 
 [[package]]
 name = "codegauge-provider-jacoco"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "codegauge-application",
  "codegauge-model",
@@ -156,7 +156,7 @@ dependencies = [
 
 [[package]]
 name = "codegauge-provider-typescript"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "codegauge-application",
  "codegauge-model",
