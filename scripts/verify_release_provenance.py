@@ -9,6 +9,7 @@ release-please SHA; local tests can exercise the pure validators without credent
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from copy import deepcopy
 import hashlib
 import json
@@ -75,6 +76,7 @@ TARGET_EXTENSIONS = {
     "aarch64-pc-windows-msvc": "zip",
 }
 RELEASE_PR_LABEL = "autorelease: pending"
+NPM_PACKAGE_LOCK_PATH = "npm/codegauge/package-lock.json"
 PRIVATE_CONFORMANCE_MANIFEST_PATH = "crates/codegauge-conformance/Cargo.toml"
 PRIVATE_CONFORMANCE_PACKAGE_VERSION = "0.1.0"
 PRIVATE_CONFORMANCE_DEPENDENCIES = (
@@ -179,7 +181,7 @@ ROOT_EXTRA_FILES = (
     },
     {
         "type": "json",
-        "path": "/npm/codegauge/package-lock.json",
+        "path": f"/{NPM_PACKAGE_LOCK_PATH}",
         "jsonpath": '$.packages[""].optionalDependencies.*',
     },
     {"type": "generic", "path": "/crates/codegauge-model/tests/contracts.rs"},
@@ -240,6 +242,7 @@ ALLOWED_STAGE_A_DIFFS = (
             "README.md",
             "tests/golden/valid-methods.json",
             "tests/golden/typescript-valid.json",
+            NPM_PACKAGE_LOCK_PATH,
             "crates/codegauge-model/tests/contracts.rs",
             "crates/codegauge-cli/tests/cli.rs",
         }
@@ -299,6 +302,16 @@ NPM_PLATFORM_PACKAGE_PATHS = {
 }
 CONTENT_VALIDATED_STAGE_A_DIFFS = (
     ALLOWED_STAGE_A_DIFFS - {PRIVATE_CONFORMANCE_MANIFEST_PATH}
+)
+ALLOWED_POST_TAG_VALIDATION_DIFFS = frozenset(
+    {
+        ".agents/rpi/plan/tasks/istanbul-null-end-column.md",
+        ".github/workflows/release-build.yml",
+        "scripts/verify_release_provenance.py",
+        "tests/release_carrier_static_tests.py",
+        "tests/release_carrier_tests.py",
+        "tests/release_provenance_tests.py",
+    }
 )
 
 
@@ -363,13 +376,16 @@ def validate_historical_provenance(
 
     current_manifest_path = root / RELEASE_METADATA_PATH
     current_manifest = load_json(current_manifest_path)
+    current_version = read_workspace_version(root)
     if len(current_manifest) != len(EXPECTED_RELEASE_MANIFEST_PATHS):
         raise ProvenanceError("current release manifest graph has an unexpected entry count")
     if any(
-        not isinstance(value, str) or not VERSION_RE.fullmatch(value) or value != version
+        not isinstance(value, str)
+        or not VERSION_RE.fullmatch(value)
+        or value != current_version
         for value in current_manifest.values()
     ):
-        raise ProvenanceError("current release manifest versions do not match the release")
+        raise ProvenanceError("current release manifest versions are not synchronized")
     current_paths = set(current_manifest)
     historical_paths = set(manifest)
     if not historical_paths.issubset(current_paths):
@@ -379,15 +395,16 @@ def validate_historical_provenance(
 
     # These are current-tree compatibility checks only. Historical identity is anchored
     # by the supplied commit/tree and its own manifest; current graph equality is not required.
-    validate_package_versions(version, root)
+    validate_package_versions(current_version, root)
     dockerfile = root / "Dockerfile"
     if not dockerfile.is_file():
         raise ProvenanceError("Dockerfile is required for release provenance")
     dockerfile_text = dockerfile.read_text(encoding="utf-8")
     if (
-        "FROM rust:1.100.0-alpine3.21@sha256:9ebb58cb22e0b1d959d5cb58de06e8e45b67760c80eaccaf8b7bbc4dfc6c1be9"
+        "FROM rust:1.100.1-alpine3.21@sha256:ee8a7478373f5dd94e46fdea48778a0f01714a98c87103fe3906613aa39eca35"
         not in dockerfile_text
-        or "FROM alpine:3.24@sha256:" not in dockerfile_text
+        or "FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
+        not in dockerfile_text
     ):
         raise ProvenanceError("Dockerfile base images must use immutable digests")
     if "ARG CODEGAUGE_VERSION" not in dockerfile_text or "ARG CODEGAUGE_REVISION" not in dockerfile_text:
@@ -1330,6 +1347,130 @@ def _validate_release_manifest_patch(
         raise ProvenanceError("release metadata contains an unexpected version replacement")
 
 
+def _validate_npm_package_lock_patch(
+    entry: dict[str, Any],
+    *,
+    runtime_version: str,
+) -> None:
+    added, deleted, patch_lines = _patch_change_lines(
+        entry,
+        path=NPM_PACKAGE_LOCK_PATH,
+    )
+    if _annotation_tokens("\n".join((*added, *deleted))):
+        raise ProvenanceError("npm package lock contains an unapproved Release Please marker")
+
+    old_version_matches = [
+        match
+        for line in deleted
+        if (match := re.fullmatch(r'\s*"version": "([^"]+)",', line)) is not None
+    ]
+    if len(old_version_matches) != 2:
+        raise ProvenanceError("npm package lock must replace exactly two root version fields")
+    old_versions = {match.group(1) for match in old_version_matches if match is not None}
+    if len(old_versions) != 1:
+        raise ProvenanceError("npm package lock root versions do not match")
+    previous_version = next(iter(old_versions))
+    if not VERSION_RE.fullmatch(previous_version) or previous_version == runtime_version:
+        raise ProvenanceError("npm package lock has an invalid old version")
+
+    packages = sorted(NPM_PACKAGES)
+    expected_deleted = [
+        f'  "version": "{previous_version}",',
+        f'      "version": "{previous_version}",',
+    ]
+    expected_added = [
+        f'  "version": "{runtime_version}",',
+        f'      "version": "{runtime_version}",',
+    ]
+    expected_deleted_dependencies: list[str] = []
+    expected_added_dependencies: list[str] = []
+    for index, package in enumerate(packages):
+        comma = "," if index < len(packages) - 1 else ""
+        old_dependency = f'        "{package}": "{previous_version}"{comma}'
+        new_dependency = f'        "{package}": "{runtime_version}"{comma}'
+        expected_deleted.append(old_dependency)
+        expected_added.append(new_dependency)
+        expected_deleted_dependencies.append(f"-{old_dependency}")
+        expected_added_dependencies.append(f"+{new_dependency}")
+    expected_deleted.extend('      "optional": true' for _ in packages)
+    expected_added.extend('      "optional": true,' for _ in packages)
+    expected_added.extend(f'      "version": "{runtime_version}"' for _ in packages)
+
+    if Counter(deleted) != Counter(expected_deleted) or Counter(added) != Counter(expected_added):
+        raise ProvenanceError(
+            "npm package lock diff must contain only synchronized runtime version changes"
+        )
+
+    def context_index(marker: str) -> int:
+        matches = [
+            index
+            for index, line in enumerate(patch_lines)
+            if line.startswith(" ") and line.strip() == marker
+        ]
+        if len(matches) != 1:
+            raise ProvenanceError(
+                f"npm package lock patch is missing unique context for {marker}"
+            )
+        return matches[0]
+
+    packages_index = context_index('"packages": {')
+    root_package_index = context_index('"": {')
+    optional_dependencies_index = context_index('"optionalDependencies": {')
+    package_indices = {
+        package: context_index(f'"node_modules/{package}": {{')
+        for package in packages
+    }
+    top_level_version_index = patch_lines.index(
+        f'-  "version": "{previous_version}",'
+    )
+    root_version_index = patch_lines.index(
+        f'-      "version": "{previous_version}",'
+    )
+    if not (
+        top_level_version_index < packages_index < root_package_index
+        < root_version_index < optional_dependencies_index
+        < min(package_indices.values())
+    ):
+        raise ProvenanceError("npm package lock version fields are outside their expected package scopes")
+    if patch_lines[top_level_version_index + 1] != f'+  "version": "{runtime_version}",':
+        raise ProvenanceError("npm package lock top-level version replacement is malformed")
+    if patch_lines[root_version_index + 1] != f'+      "version": "{runtime_version}",':
+        raise ProvenanceError("npm package lock root package version replacement is malformed")
+
+    optional_dependencies_end = next(
+        (
+            index
+            for index in range(optional_dependencies_index + 1, len(patch_lines))
+            if patch_lines[index].startswith(" ") and patch_lines[index].strip() == "},"
+        ),
+        None,
+    )
+    if optional_dependencies_end is None:
+        raise ProvenanceError("npm package lock patch omits the optional-dependencies boundary")
+    actual_dependency_changes = [
+        line
+        for line in patch_lines[optional_dependencies_index + 1 : optional_dependencies_end]
+        if line.startswith(("+", "-"))
+    ]
+    if Counter(actual_dependency_changes) != Counter(
+        (*expected_deleted_dependencies, *expected_added_dependencies)
+    ):
+        raise ProvenanceError("npm package lock optional dependencies changed outside their version fields")
+
+    for package, index in package_indices.items():
+        block = [line.strip() for line in patch_lines[index + 1 : index + 5]]
+        expected_block = [
+            '-      "optional": true',
+            '+      "optional": true,',
+            f'+      "version": "{runtime_version}"',
+            "},",
+        ]
+        if block != expected_block:
+            raise ProvenanceError(
+                f"npm package lock has an unexpected optional package entry for {package}"
+            )
+
+
 def _validate_toml_version_patch(
     entry: dict[str, Any],
     *,
@@ -1510,7 +1651,12 @@ def _validate_approved_content_patch(
     path: str,
     runtime_version: str,
 ) -> None:
-    if path in ANNOTATED_ROOT_VERSION_LINES:
+    if path == NPM_PACKAGE_LOCK_PATH:
+        _validate_npm_package_lock_patch(
+            entry,
+            runtime_version=runtime_version,
+        )
+    elif path in ANNOTATED_ROOT_VERSION_LINES:
         _validate_annotated_root_patch(
             entry,
             path=path,
@@ -1896,6 +2042,28 @@ def git_is_ancestor(ancestor: str, descendant: str) -> None:
         raise ProvenanceError("release commit is not an ancestor of the current main ref")
 
 
+def validate_release_source_diff(changed_paths: list[Any]) -> None:
+    """Allow only release-validation changes after an immutable release tag."""
+
+    if not isinstance(changed_paths, list):
+        raise ProvenanceError("release source diff must contain a list of paths")
+    seen_paths: set[str] = set()
+    for path in changed_paths:
+        if (
+            not isinstance(path, str)
+            or not path
+            or path.startswith("/")
+            or "\\" in path
+            or ".." in path.split("/")
+        ):
+            raise ProvenanceError("release source diff contains an invalid path")
+        if path in seen_paths:
+            raise ProvenanceError(f"release source diff contains duplicate path: {path}")
+        seen_paths.add(path)
+        if path not in ALLOWED_POST_TAG_VALIDATION_DIFFS:
+            raise ProvenanceError(f"unapproved post-tag source path: {path}")
+
+
 def validate_inputs(args: argparse.Namespace) -> None:
     version = validate_release_version(version_from_tag(args.release_tag))
     tag_revision = git_revision(args.release_tag)
@@ -1907,6 +2075,7 @@ def validate_inputs(args: argparse.Namespace) -> None:
         tag_revision=tag_revision,
         main_revision=args.main_sha,
     )
+    git_is_ancestor(args.release_sha, args.main_sha)
     git_is_ancestor(args.main_sha, origin_main_revision)
     if args.release_url and f"/releases/tag/{args.release_tag}" not in args.release_url:
         raise ProvenanceError("release URL does not identify the requested release tag")
@@ -1935,6 +2104,9 @@ def parser() -> argparse.ArgumentParser:
     inputs.add_argument("--release-url", default="")
     inputs.add_argument("--repository", default=REPOSITORY)
     inputs.add_argument("--dry-run", action="store_true")
+
+    source_diff = subcommands.add_parser("release-source-diff")
+    source_diff.add_argument("--paths-file", type=Path, required=True)
 
     binary = subcommands.add_parser("binary")
     binary.add_argument("--binary", type=Path, required=True)
@@ -1982,6 +2154,19 @@ def _load_json_value(path: Path) -> Any:
         raise ProvenanceError(f"unable to read JSON fixture {path}: {error}") from error
 
 
+def _load_git_paths(path: Path) -> list[str]:
+    try:
+        contents = path.read_bytes()
+    except OSError as error:
+        raise ProvenanceError(f"unable to read release source diff {path}: {error}") from error
+    if contents and not contents.endswith(b"\0"):
+        raise ProvenanceError("release source diff file must use NUL-separated paths")
+    try:
+        return [part.decode("utf-8") for part in contents.split(b"\0") if part]
+    except UnicodeDecodeError as error:
+        raise ProvenanceError("release source diff contains a non-UTF-8 path") from error
+
+
 def _changed_files(value: Any) -> list[Any]:
     if not isinstance(value, list):
         raise ProvenanceError("pull request files JSON must contain an array")
@@ -1991,7 +2176,10 @@ def _changed_files(value: Any) -> list[Any]:
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
-        if args.command == "inputs":
+        if args.command == "release-source-diff":
+            validate_release_source_diff(_load_git_paths(args.paths_file))
+            print("RELEASE SOURCE DIFF: PASS")
+        elif args.command == "inputs":
             validate_inputs(args)
             print("RELEASE INPUT PROVENANCE: PASS")
         elif args.command == "binary":

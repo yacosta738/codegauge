@@ -31,6 +31,7 @@ from scripts.verify_release_provenance import (  # noqa: E402
     validate_package_versions,
     validate_release_identity,
     validate_historical_provenance,
+    validate_release_source_diff,
     validate_release_assets,
     publication_order,
     release_dispatch_count,
@@ -55,7 +56,10 @@ ROOT_EXTRA_PATHS = {
     "crates/codegauge-cli/tests/cli.rs",
     "crates/codegauge-conformance/Cargo.toml",
 }
-NEW_RELEASE_VERSION = "0.3.0"
+NEW_RELEASE_VERSION = json.loads(
+    (ROOT / ".release-please-manifest.json").read_text(encoding="utf-8")
+)["."]
+HISTORICAL_RELEASE_VERSION = "0.3.0"
 RUNTIME_GRAPH_PATHS = {
     ".",
     "crates/codegauge-model",
@@ -452,7 +456,7 @@ def test_publishable_typescript_provider_is_in_release_graph() -> None:
     root_extra_text = json.dumps(root_extra_files)
 
     assert "crates/codegauge-provider-typescript" in packages
-    assert manifest["crates/codegauge-provider-typescript"] == "0.3.0"
+    assert manifest["crates/codegauge-provider-typescript"] == NEW_RELEASE_VERSION
     assert "codegauge-provider-typescript" in linked_components
     assert "/crates/codegauge-provider-typescript/Cargo.toml" in root_extra_text
     assert "codegauge-provider-typescript" in root_extra_text
@@ -499,11 +503,11 @@ def test_historical_release_provenance_allows_13_entry_snapshot_against_current_
     historical = {
         "commit": "cf46ba64bd2e723c28406ca6b7fc3c97d183f1d0",
         "tree": "f9fca04cb359e843bd13ab7ff4db0ff1a9ba4a1c",
-        "manifest": {path: NEW_RELEASE_VERSION for path in RUNTIME_GRAPH_PATHS if path != "crates/codegauge-provider-typescript"},
+        "manifest": {path: HISTORICAL_RELEASE_VERSION for path in RUNTIME_GRAPH_PATHS if path != "crates/codegauge-provider-typescript"},
     }
     result = validate_historical_provenance(
         historical,
-        version=NEW_RELEASE_VERSION,
+        version=HISTORICAL_RELEASE_VERSION,
         merged_sha="cf46ba64bd2e723c28406ca6b7fc3c97d183f1d0",
         root=ROOT,
         expected_tree=historical["tree"],
@@ -517,11 +521,49 @@ def test_historical_release_provenance_allows_13_entry_snapshot_against_current_
     assert result["merged_sha"] == "cf46ba64bd2e723c28406ca6b7fc3c97d183f1d0"
 
 
+def test_release_source_diff_allows_only_release_validation_changes() -> None:
+    validate_release_source_diff(
+        [
+            ".github/workflows/release-build.yml",
+            "scripts/verify_release_provenance.py",
+            "tests/release_provenance_tests.py",
+            ".agents/rpi/plan/tasks/istanbul-null-end-column.md",
+        ]
+    )
+
+    with pytest.raises(ProvenanceError, match="unapproved post-tag source path"):
+        validate_release_source_diff(["crates/codegauge-core/src/lib.rs"])
+
+    with pytest.raises(ProvenanceError, match="duplicate path"):
+        validate_release_source_diff(
+            ["tests/release_provenance_tests.py", "tests/release_provenance_tests.py"]
+        )
+
+
+def test_release_source_diff_cli_reads_nul_separated_paths(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    paths_file = tmp_path / "release-source-diff.bin"
+    paths_file.write_bytes(
+        b".github/workflows/release-build.yml\0tests/release_provenance_tests.py\0"
+    )
+    assert verify_release_provenance_main(
+        ["release-source-diff", "--paths-file", str(paths_file)]
+    ) == 0
+    assert "RELEASE SOURCE DIFF: PASS" in capsys.readouterr().out
+
+    paths_file.write_bytes(b"crates/codegauge-core/src/lib.rs\0")
+    assert verify_release_provenance_main(
+        ["release-source-diff", "--paths-file", str(paths_file)]
+    ) == 1
+    assert "unapproved post-tag source path" in capsys.readouterr().err
+
+
 def test_historical_provenance_rejects_a_different_tree_or_graph_without_subset() -> None:
     historical = {
         "commit": "cf46ba64bd2e723c28406ca6b7fc3c97d183f1d0",
         "tree": "f9fca04cb359e843bd13ab7ff4db0ff1a9ba4a1c",
-        "manifest": {path: NEW_RELEASE_VERSION for path in RUNTIME_GRAPH_PATHS if path != "crates/codegauge-provider-typescript"},
+        "manifest": {path: HISTORICAL_RELEASE_VERSION for path in RUNTIME_GRAPH_PATHS if path != "crates/codegauge-provider-typescript"},
     }
     with pytest.raises(ProvenanceError, match="historical provenance is anchored"):
         validate_historical_provenance(
@@ -539,10 +581,10 @@ def test_historical_provenance_rejects_a_different_tree_or_graph_without_subset(
                 "tree": historical["tree"],
                 "manifest": {
                     **{path: value for path, value in historical["manifest"].items() if path != "."},
-                    "crates/removed-runtime": NEW_RELEASE_VERSION,
+                    "crates/removed-runtime": HISTORICAL_RELEASE_VERSION,
                 },
             },
-            version=NEW_RELEASE_VERSION,
+            version=HISTORICAL_RELEASE_VERSION,
             merged_sha=historical["commit"],
             root=ROOT,
         )
@@ -554,10 +596,10 @@ def test_historical_provenance_rejects_a_different_tree_or_graph_without_subset(
                 "tree": historical["tree"],
                 "manifest": {
                     **{path: value for path, value in historical["manifest"].items() if path != "."},
-                    "../outside": NEW_RELEASE_VERSION,
+                    "../outside": HISTORICAL_RELEASE_VERSION,
                 },
             },
-            version=NEW_RELEASE_VERSION,
+            version=HISTORICAL_RELEASE_VERSION,
             merged_sha=historical["commit"],
             root=ROOT,
         )
@@ -567,7 +609,7 @@ def test_release_assets_validate_manifests_checksums_and_required_inputs(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
 
-    archive = tmp_path / "codegauge-0.3.0-x86_64-unknown-linux-gnu.tar.gz"
+    archive = tmp_path / f"codegauge-{NEW_RELEASE_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
 
     archive.write_bytes(b"historical archive")
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
@@ -634,7 +676,7 @@ def test_release_assets_validate_manifests_checksums_and_required_inputs(
 
 
 def test_release_assets_can_require_an_exact_target_matrix(tmp_path: Path) -> None:
-    archive = tmp_path / "codegauge-0.3.0-x86_64-unknown-linux-gnu.tar.gz"
+    archive = tmp_path / f"codegauge-{NEW_RELEASE_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
     archive.write_bytes(b"historical archive")
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     (tmp_path / f"{archive.name}.sha256").write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
@@ -664,7 +706,7 @@ def test_release_assets_can_require_an_exact_target_matrix(tmp_path: Path) -> No
 
 
 def test_release_assets_reject_a_tampered_checksum_sidecar(tmp_path: Path) -> None:
-    archive = tmp_path / "codegauge-0.3.0-x86_64-unknown-linux-gnu.tar.gz"
+    archive = tmp_path / f"codegauge-{NEW_RELEASE_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
     archive.write_bytes(b"historical archive")
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     (tmp_path / f"{archive.name}.sha256").write_text(
@@ -982,12 +1024,12 @@ def main() -> int:
         {
             "tree": "84f44690af8c1105666f8e62d8dcffa9b44c8f2b",
             "manifest": {
-                path: NEW_RELEASE_VERSION
+                path: HISTORICAL_RELEASE_VERSION
                 for path in RUNTIME_GRAPH_PATHS
                 if path != "crates/codegauge-provider-typescript"
             },
         },
-        version=NEW_RELEASE_VERSION,
+        version=HISTORICAL_RELEASE_VERSION,
         merged_sha="cf46ba64bd2e723c28406ca6b7fc3c97d183f1d0",
         root=ROOT,
         expected_tree="84f44690af8c1105666f8e62d8dcffa9b44c8f2b",
