@@ -26,6 +26,9 @@ const { Version } = require(
 const { mergeUpdates } = require(
   path.join(releasePleaseRoot, "build/src/updaters/composite.js"),
 );
+const { PullRequestTitle } = require(
+  path.join(releasePleaseRoot, "build/src/util/pull-request-title.js"),
+);
 
 const config = JSON.parse(
   fs.readFileSync(path.join(repositoryRoot, "release-please-config.json"), "utf8"),
@@ -213,6 +216,7 @@ const manifest = new Manifest(
     bootstrapSha,
     plugins: config.plugins,
     separatePullRequests: false,
+    groupPullRequestTitlePattern: config["group-pull-request-title-pattern"],
     labels: ["autorelease: pending"],
     sequentialCalls: true,
   },
@@ -222,6 +226,18 @@ const pullRequests = await manifest.createPullRequests();
 if (pullRequests.length !== 1 || scm.pullRequestCreates.length !== 1) {
   throw new Error(
     `expected one synchronized Stage-A PR, got ${pullRequests.length} results and ${scm.pullRequestCreates.length} fake creates`,
+  );
+}
+const releasePullRequestTitle = String(
+  scm.pullRequestCreates[0].pullRequest.title,
+);
+const parsedReleasePullRequestTitle = PullRequestTitle.parse(
+  releasePullRequestTitle,
+  config["group-pull-request-title-pattern"],
+);
+if (parsedReleasePullRequestTitle?.getVersion()?.toString() !== targetReleaseVersion) {
+  throw new Error(
+    `expected the generated release PR title to parse as ${targetReleaseVersion}, got ${releasePullRequestTitle}`,
   );
 }
 
