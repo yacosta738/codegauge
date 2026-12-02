@@ -85,7 +85,7 @@ Ready
 
 ## Próximo paso
 
-RPI-011 queda listo con validación Linux arm64. Antes de publicar, decidir la migración/versionado del API fuente público de Rust y ejecutar la verificación de empaquetado x86-64 en un runtime compatible.
+RPI-011 queda listo con validación de empaquetado Linux x86-64 en la CI de la PR. Antes de publicar, mantener la decisión de versionado `0.4.0` en el flujo coordinado de Release Please; la verificación del artefacto no publica paquetes ni crea tags.
 
 ## Decisión adicional: versión y límites de publicación
 
@@ -93,7 +93,7 @@ Esta sección registra la decisión del Step 1 sin reescribir la evidencia hist�
 
 - **Versión:** planificar `0.4.0` como siguiente versión pre-1.0 por la ruptura del API fuente Rust; no usar `0.3.1` ni republicar `0.3.0`.
 - **Coordinación:** conservar el grupo `codegauge runtime graph`. Release Please debe actualizar el grafo coordinado; no editar versiones manualmente fuera de ese flujo.
-- **Bloqueo de publicación:** esta tarea no publica, crea tags ni inicia workflows. La verificación runtime del artefacto Linux x86-64 sigue pendiente; la validación runtime previa fue en Linux arm64 y no la sustituye.
+- **Bloqueo de publicación:** esta tarea no publica, crea tags ni inicia workflows de release. La CI de la PR valida el archivo Linux x86-64 desde el SHA de la PR; la validación previa del piloto en arm64 no la sustituye.
 - **Piloto y Agent Harness:** los resultados del piloto y la comparación de Agent Harness siguen siendo informativos, no gates. Esta decisión no cambia la política de revisión ni introduce un gate.
 
 ## Autorización adicional: validación Linux x86-64
@@ -111,3 +111,9 @@ El 2026-12-02, el usuario autorizó agregar a la CI `pull_request` de la PR #147
 - El job usa Rust `1.100.0`, valida manifiesto, revisión fuente y checksum, y ejecuta el smoke test con el binario extraído.
 - El validador mantiene el comportamiento por defecto de exigir la matriz completa; el modo `--target` se limita al target Linux x86-64 del job.
 - La validación queda en la misma rama y PR; no se crea una segunda PR ni se modifica el repositorio piloto.
+
+## Evidencia: empaquetado Linux x86-64
+
+- La ejecución `46853702359`, job `Linux x86_64 release artifact`, pasó para la PR #147. GitHub Actions comprobó arquitectura `x86_64`, compiló con Rust `1.100.0` y validó procedencia del binario.
+- El job generó `codegauge-0.3.0-x86_64-unknown-linux-gnu.tar.gz`; manifiesto, SHA de origen y checksum pasaron. El archivo contenía el ejecutable esperado, se extrajo y pasó `tests/agent_harness_smoke.py` usando el binario extraído.
+- También pasaron `Rust and contract quality`, `Minimum supported Rust version` y ambos jobs npm wrapper en la ejecución. No se publicó ni subió el archivo como release.
