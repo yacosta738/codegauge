@@ -151,13 +151,19 @@ El 2026-12-02, el usuario autorizó publicar el release coordinado `0.4.0` despu
 - El run `46865069447` pasó `release-preflight`, pero `release-build/quality` falló en `python3 tests/release_provenance_tests.py`; `release-publish` quedó omitido. La GitHub Release existe sin assets y no se publicaron crates, paquetes npm ni imágenes OCI.
 - Causas: el runner ejecutaba `python3 tests/release_provenance_tests.py` sin instalar `pytest`; ese entry point falló porque el verificador exige el digest antiguo de `rust:1.100.0`, mientras el `Dockerfile` taggeado fija `rust:1.100.1` con digest. `Release Tag Carrier` rechazó además `npm/codegauge/package-lock.json`, un archivo generado por la actualización coordinada.
 - No repetir el workflow ni saltar pruebas. La recuperación autorizada debe preservar el tag `v0.4.0`, validar el código de runtime del tag y ejecutar todos los controles antes de publicar.
-- Estado al 2026-12-02: el usuario autorizó una PR adicional para corregir estos controles y la recuperación estricta del tag existente; la PR está en preparación local.
+- Estado al 2026-12-02: el usuario autorizó una PR adicional para corregir estos controles y la recuperación estricta del tag existente; la PR #150 está abierta y requiere revisión.
 
 ## Evidencia local: recuperación estricta
 
 - `release-preflight` comprobará que el SHA del tag es ancestro de `main`, validará el diff posterior contra una allowlist de herramientas de release y ejecutará la calidad en `main`.
 - El job `archives` conserva checkout explícito del SHA taggeado; el diff guard rechaza cualquier cambio posterior en fuentes, manifiestos, lockfiles o runtime.
 - Pasaron 41 tests de `pytest`, `tests/release_provenance_tests.py`, `tests/release_carrier_tests.py`, `tests/release_carrier_static_tests.py`, `actionlint` y `git diff --check`. No se inició la recuperación ni se publicaron artefactos.
+
+## Evidencia: PR #150 de recuperación `v0.4.0`
+
+- PR #150 (`https://github.com/yacosta738/codegauge/pull/150`) está abierta desde `fix/release-v0.4.0-recovery`, con base `0aa19421b275323187679e6769168dff1c996446` y head `dda1c7454394c06d5b5d4b068fadfe99ef607376`.
+- El run `46872587263` terminó `success` para el SHA de la PR. Pasaron calidad Rust/contratos, MSRV, wrappers npm Ubuntu/macOS, el artefacto Linux x86-64 y CodeRabbit.
+- GitHub indica `REVIEW_REQUIRED` y `BLOCKED`. No fusionar la PR ni iniciar la recuperación hasta obtener aprobación y autorización explícita.
 
 ## Evidencia: empaquetado Linux x86-64
 
