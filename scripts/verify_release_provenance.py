@@ -307,10 +307,12 @@ ALLOWED_POST_TAG_VALIDATION_DIFFS = frozenset(
     {
         ".agents/rpi/plan/tasks/istanbul-null-end-column.md",
         ".github/workflows/release-build.yml",
+        ".github/workflows/release-publish.yml",
         "scripts/verify_release_provenance.py",
         "tests/release_carrier_static_tests.py",
         "tests/release_carrier_tests.py",
         "tests/release_provenance_tests.py",
+        "tests/release_recovery_safety_tests.py",
     }
 )
 
@@ -527,7 +529,13 @@ def publication_order(workflow: str) -> tuple[str, ...]:
     publish_section = workflow[publish_section_start:] if publish_section_start >= 0 else workflow
     # An unconditional evidence-upload job is allowed only outside the publication jobs.
     publication_jobs = publish_section.split("  publish-oci:", 1)[0]
-    if "continue-on-error" in publication_jobs or "if: always()" in publication_jobs:
+    recovery_release_guard = (
+        "if: always() && inputs.dry_run == false && "
+        "(inputs.recovery == true || needs.publish-cargo-cli.result == 'success')"
+    )
+    if "continue-on-error" in publication_jobs or recovery_release_guard not in publication_jobs:
+        raise ProvenanceError("publication workflow must stop later stages after failure")
+    if "if: always()" in publication_jobs.replace(recovery_release_guard, "", 1):
         raise ProvenanceError("publication workflow must stop later stages after failure")
     return ("cargo", "npm", "oci")
 

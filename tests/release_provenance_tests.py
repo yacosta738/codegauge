@@ -525,8 +525,10 @@ def test_release_source_diff_allows_only_release_validation_changes() -> None:
     validate_release_source_diff(
         [
             ".github/workflows/release-build.yml",
+            ".github/workflows/release-publish.yml",
             "scripts/verify_release_provenance.py",
             "tests/release_provenance_tests.py",
+            "tests/release_recovery_safety_tests.py",
             ".agents/rpi/plan/tasks/istanbul-null-end-column.md",
         ]
     )

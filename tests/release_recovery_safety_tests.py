@@ -113,3 +113,42 @@ def test_recovery_workflow_actions_are_pinned_and_dry_run_has_no_write_secret() 
     dry_run_section = recovery.split("- name: Validate request and produce no-write plan", 1)[1]
     dry_run_section = dry_run_section.split("- name: Upload planning audit", 1)[0]
     assert "RELEASE_PLEASE_TOKEN" not in dry_run_section
+
+
+def test_publish_recovery_skips_completed_channels_and_authenticates_npm_first() -> None:
+    publish = (WORKFLOWS / "release-publish.yml").read_text(encoding="utf-8")
+
+    def job_section(name: str) -> str:
+        match = re.search(
+            rf"(?ms)^  {re.escape(name)}:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)",
+            publish,
+        )
+        assert match is not None
+        return match.group(1)
+
+    for job in (
+        "publish-cargo-model",
+        "publish-cargo-core",
+        "publish-cargo-application",
+        "publish-cargo-provider",
+        "publish-cargo-provider-typescript",
+        "publish-cargo-cli",
+    ):
+        assert "if: inputs.dry_run == false && inputs.recovery == false" in job_section(job)
+
+    release_job = job_section("publish-release")
+    assert "needs: publish-cargo-cli" in release_job
+    assert (
+        "if: always() && inputs.dry_run == false && "
+        "(inputs.recovery == true || needs.publish-cargo-cli.result == 'success')"
+        in release_job
+    )
+    npm_job = job_section("publish-npm")
+    assert "needs: publish-release" in npm_job
+    assert "if: inputs.dry_run == false" in npm_job
+    assert "registry-url: https://registry.npmjs.org" in npm_job
+    assert "NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}" in npm_job
+    assert "npm whoami --registry=https://registry.npmjs.org" in npm_job
+    assert npm_job.index("Verify npm publisher authentication") < npm_job.index(
+        "Publish verified platform packages, then wrapper"
+    )
