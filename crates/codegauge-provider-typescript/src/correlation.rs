@@ -121,26 +121,51 @@ pub fn correlate_file<'source>(
         .statements
         .iter()
         .map(|statement| {
+            let location = statement.location;
             let start = location_to_offset(
                 parsed.source,
                 statement.id.as_str(),
                 "start",
-                statement.location.start,
+                location.start,
             )?;
-            let end = location_to_offset(
-                parsed.source,
-                statement.id.as_str(),
-                "end",
-                statement.location.end,
-            )?;
-            if start >= end {
-                return Err(CorrelationError::InvalidSpan {
+            if location.end.line < location.start.line {
+                return Err(CorrelationError::InvalidLocation {
                     id: statement.id.clone(),
+                    field: "end.line".into(),
                 });
             }
+            let end = match location.end.column {
+                Some(column) => {
+                    let end = location_to_offset(
+                        parsed.source,
+                        statement.id.as_str(),
+                        "end",
+                        IstanbulPosition {
+                            line: location.end.line,
+                            column,
+                        },
+                    )?;
+                    if start >= end {
+                        return Err(CorrelationError::InvalidSpan {
+                            id: statement.id.clone(),
+                        });
+                    }
+                    Some(end)
+                }
+                None => {
+                    line_range(
+                        parsed.source,
+                        statement.id.as_str(),
+                        "end",
+                        location.end.line,
+                    )?;
+                    None
+                }
+            };
             Ok(StatementCoverage {
                 id: statement.id.clone(),
-                span: crate::SourceSpan { start, end },
+                start,
+                end,
                 count: statement.count,
             })
         })
@@ -211,8 +236,8 @@ fn build_observations(
     let mut observations = Vec::with_capacity(statements_by_callable.len());
     for (id, mut statements) in statements_by_callable {
         statements.sort_by(|left, right| {
-            left.span
-                .cmp(&right.span)
+            left.start
+                .cmp(&right.start)
                 .then_with(|| left.id.cmp(&right.id))
         });
         let callable = callable_by_id
@@ -232,26 +257,7 @@ fn location_to_offset(
     field: &str,
     position: IstanbulPosition,
 ) -> Result<u32, CorrelationError> {
-    let ranges = line_ranges(source);
-    if position.line == 0 {
-        return Err(CorrelationError::InvalidLocation {
-            id: id.into(),
-            field: format!("{field}.line"),
-        });
-    }
-    let line_index =
-        usize::try_from(position.line - 1).map_err(|_| CorrelationError::InvalidLocation {
-            id: id.into(),
-            field: format!("{field}.line"),
-        })?;
-    let (line_start, line_end) =
-        ranges
-            .get(line_index)
-            .copied()
-            .ok_or_else(|| CorrelationError::InvalidLocation {
-                id: id.into(),
-                field: format!("{field}.line"),
-            })?;
+    let (line_start, line_end) = line_range(source, id, field, position.line)?;
     let line = &source[line_start..line_end];
     let target_column =
         usize::try_from(position.column).map_err(|_| CorrelationError::InvalidLocation {
@@ -288,6 +294,31 @@ fn location_to_offset(
         id: id.into(),
         field: format!("{field}.column"),
     })
+}
+
+fn line_range(
+    source: &str,
+    id: &str,
+    field: &str,
+    line: u32,
+) -> Result<(usize, usize), CorrelationError> {
+    if line == 0 {
+        return Err(CorrelationError::InvalidLocation {
+            id: id.into(),
+            field: format!("{field}.line"),
+        });
+    }
+    let line_index = usize::try_from(line - 1).map_err(|_| CorrelationError::InvalidLocation {
+        id: id.into(),
+        field: format!("{field}.line"),
+    })?;
+    line_ranges(source)
+        .get(line_index)
+        .copied()
+        .ok_or_else(|| CorrelationError::InvalidLocation {
+            id: id.into(),
+            field: format!("{field}.line"),
+        })
 }
 
 fn line_ranges(source: &str) -> Vec<(usize, usize)> {

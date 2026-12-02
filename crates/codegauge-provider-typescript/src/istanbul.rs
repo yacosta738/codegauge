@@ -95,10 +95,16 @@ pub struct IstanbulPosition {
     pub column: u32,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct IstanbulEndPosition {
+    pub line: u32,
+    pub column: Option<u32>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct IstanbulLocation {
     pub start: IstanbulPosition,
-    pub end: IstanbulPosition,
+    pub end: IstanbulEndPosition,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -250,7 +256,7 @@ fn parse_file_coverage(
     let mut locations = BTreeSet::new();
     for (id, location) in statement_map {
         let location = parse_location(id, location)?;
-        if !locations.insert(location) {
+        if !locations.insert((location.start, location.end.line, location.end.column)) {
             return Err(IstanbulError::DuplicateStatementSpan { id: id.clone() });
         }
         let count = counts
@@ -272,7 +278,8 @@ fn parse_file_coverage(
     }
     statements.sort_by(|left, right| {
         left.location
-            .cmp(&right.location)
+            .start
+            .cmp(&right.location.start)
             .then_with(|| left.id.cmp(&right.id))
     });
     Ok(IstanbulFileCoverage { path, statements })
@@ -286,11 +293,32 @@ fn parse_location(id: &str, value: &Value) -> Result<IstanbulLocation, IstanbulE
             field: "location".into(),
         })?;
     let start = parse_position(id, "start", object.get("start"))?;
-    let end = parse_position(id, "end", object.get("end"))?;
-    if start >= end {
+    let end = parse_end_position(id, object.get("end"))?;
+    if end.line < start.line
+        || (end.line == start.line && end.column.is_some_and(|column| start.column >= column))
+    {
         return Err(IstanbulError::InvalidSpan { id: id.into() });
     }
     Ok(IstanbulLocation { start, end })
+}
+
+fn parse_end_position(
+    id: &str,
+    value: Option<&Value>,
+) -> Result<IstanbulEndPosition, IstanbulError> {
+    let object =
+        value
+            .and_then(Value::as_object)
+            .ok_or_else(|| IstanbulError::InvalidPosition {
+                id: id.into(),
+                field: "end".into(),
+            })?;
+    let line = parse_line(id, "end", object)?;
+    let column = match object.get("column") {
+        Some(Value::Null) => None,
+        _ => Some(parse_column(id, "end", object)?),
+    };
+    Ok(IstanbulEndPosition { line, column })
 }
 
 fn parse_position(
@@ -305,7 +333,13 @@ fn parse_position(
                 id: id.into(),
                 field: field.into(),
             })?;
-    let line = object
+    let line = parse_line(id, field, object)?;
+    let column = parse_column(id, field, object)?;
+    Ok(IstanbulPosition { line, column })
+}
+
+fn parse_line(id: &str, field: &str, object: &Map<String, Value>) -> Result<u32, IstanbulError> {
+    object
         .get("line")
         .and_then(Value::as_u64)
         .and_then(|value| u32::try_from(value).ok())
@@ -313,16 +347,18 @@ fn parse_position(
         .ok_or_else(|| IstanbulError::InvalidPosition {
             id: id.into(),
             field: format!("{field}.line"),
-        })?;
-    let column = object
+        })
+}
+
+fn parse_column(id: &str, field: &str, object: &Map<String, Value>) -> Result<u32, IstanbulError> {
+    object
         .get("column")
         .and_then(Value::as_u64)
         .and_then(|value| u32::try_from(value).ok())
         .ok_or_else(|| IstanbulError::InvalidPosition {
             id: id.into(),
             field: format!("{field}.column"),
-        })?;
-    Ok(IstanbulPosition { line, column })
+        })
 }
 
 fn has_file_coverage_fields(root: &Map<String, Value>) -> bool {

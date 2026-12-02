@@ -1947,6 +1947,7 @@ def parser() -> argparse.ArgumentParser:
     archives.add_argument("--release-version", required=True)
     archives.add_argument("--source-revision", required=True)
     archives.add_argument("--release-out", type=Path, required=True)
+    archives.add_argument("--target", choices=sorted(TARGET_EXTENSIONS))
     carrier_selection = subcommands.add_parser("carrier-pr-selection")
     carrier_selection.add_argument("--event-sha", required=True)
     carrier_selection.add_argument("--pull-requests", type=Path, required=True)
@@ -2004,7 +2005,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"BINARY PROVENANCE: PASS ({args.mode}, {args.target})")
         elif args.command == "archives":
             validate_sha = require_sha(args.source_revision, "source_revision")
-            validate_archive_set(args.release_out, args.release_version, validate_sha)
+            if args.target is None:
+                validate_archive_set(args.release_out, args.release_version, validate_sha)
+            else:
+                validate_release_assets(
+                    args.release_out,
+                    version=args.release_version,
+                    source_revision=validate_sha,
+                    expected_targets={args.target},
+                )
             print("RELEASE ARCHIVE PROVENANCE: PASS")
         elif args.command == "carrier-pr-selection":
             selection = classify_carrier_prs(

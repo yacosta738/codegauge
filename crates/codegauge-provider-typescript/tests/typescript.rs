@@ -1,13 +1,15 @@
+use codegauge_application::MetricProvider;
 use codegauge_provider_typescript::{
-    callable::{CallableKind, collect_callables},
+    callable::{Callable, CallableKind, collect_callables},
     complexity::calculate_complexity,
     correlation::{CorrelationError, SourceDocument, correlate_file, correlate_files},
     istanbul::{
-        IstanbulError, IstanbulFileCoverage, IstanbulLocation, IstanbulPosition, IstanbulStatement,
-        parse_coverage,
+        IstanbulEndPosition, IstanbulError, IstanbulFileCoverage, IstanbulLocation,
+        IstanbulPosition, IstanbulStatement, parse_coverage,
     },
     ownership::{StatementCoverage, assign_statements},
     parser::parse_source,
+    provider::TypescriptProvider,
 };
 use oxc_allocator::Allocator;
 use oxc_span::SourceType;
@@ -365,6 +367,24 @@ fn parses_istanbul_statement_counts_without_using_function_or_branch_hits() {
 }
 
 #[test]
+fn parses_istanbul_statement_with_unknown_end_column() {
+    let input = br#"{"path":"src/sample.ts","statementMap":{"0":{"start":{"line":1,"column":17},"end":{"line":1,"column":null}}},"s":{"0":1}}"#;
+    let files = parse_coverage(input).expect("unknown end column is valid");
+    assert_eq!(files[0].statements[0].location.start.column, 17);
+    assert_eq!(files[0].statements[0].location.end.column, None);
+
+    let numeric = br#"{"path":"src/sample.ts","statementMap":{"0":{"start":{"line":1,"column":2},"end":{"line":1,"column":7}}},"s":{"0":1}}"#;
+    let files = parse_coverage(numeric).expect("numeric end column remains valid");
+    assert_eq!(files[0].statements[0].location.end.column, Some(7));
+
+    let unknown_start = br#"{"path":"src/sample.ts","statementMap":{"0":{"start":{"line":1,"column":null},"end":{"line":1,"column":7}}},"s":{"0":1}}"#;
+    assert!(matches!(
+        parse_coverage(unknown_start),
+        Err(IstanbulError::InvalidPosition { field, .. }) if field == "start.column"
+    ));
+}
+
+#[test]
 fn rejects_duplicate_istanbul_statement_count_keys() {
     let input = br#"{"path":"src/a.ts","statementMap":{"0":{"start":{"line":1,"column":0},"end":{"line":1,"column":1}}},"s":{"0":0,"0":1}}"#;
     assert!(parse_coverage(input).is_err());
@@ -454,18 +474,14 @@ function outer() {
     let statements = vec![
         StatementCoverage {
             id: "before".into(),
-            span: codegauge_provider_typescript::SourceSpan {
-                start: before_start,
-                end: before_end,
-            },
+            start: before_start,
+            end: Some(before_end),
             count: 0,
         },
         StatementCoverage {
             id: "nested".into(),
-            span: codegauge_provider_typescript::SourceSpan {
-                start: nested_start,
-                end: nested_end,
-            },
+            start: nested_start,
+            end: Some(nested_end),
             count: 1,
         },
     ];
@@ -474,6 +490,197 @@ function outer() {
     assert_eq!(owned.len(), 2);
     assert_eq!(owned[0].callable_id, outer.id());
     assert_eq!(owned[1].callable_id, inner.id());
+}
+
+#[test]
+fn correlates_istanbul_statement_with_unknown_end_to_deepest_callable() {
+    assert_eq!(
+        owner_for_unknown_end("function one() { return 1; }\n", "return 1;", 1),
+        "one"
+    );
+    assert_eq!(
+        owner_for_unknown_end("function multi() {\n  return 1;\n}\n", "return 1;", 2),
+        "multi"
+    );
+    assert_eq!(
+        owner_for_unknown_end(
+            "function outer() { function inner() { return 1; } return inner(); }\n",
+            "return 1;",
+            1
+        ),
+        "inner"
+    );
+    assert_eq!(
+        owner_for_unknown_end(
+            "function outer() { const callback = () => 1; function inner() { return 2; } }\n",
+            "const callback",
+            1
+        ),
+        "outer"
+    );
+    assert_eq!(
+        owner_for_unknown_end(
+            "function read() { const emoji = \"😀\"; return 1; }\n",
+            "return 1;",
+            1
+        ),
+        "read"
+    );
+}
+
+#[test]
+fn maps_unknown_end_after_astral_character_to_exact_utf8_offset() {
+    let source = "function read() { const emoji = \"😀\"; return 1; }\n";
+    let expected_start = source.find("return 1;").expect("statement source") as u32;
+    let (owner, actual_start) = correlate_unknown_end(source, "return 1;", 1);
+
+    assert_eq!(owner, "read");
+    assert_eq!(actual_start, expected_start);
+}
+
+#[test]
+fn rejects_unknown_end_lines_outside_source_or_before_start() {
+    let source = "function sample() {\n  return 1;\n}\n";
+    let start = source.find("return 1;").expect("statement source");
+    let start = position_for(source, start);
+    let allocator = Allocator::default();
+    let parsed = parse_source(&allocator, source, SourceType::ts()).expect("valid TypeScript");
+
+    for (end_line, expected_field) in [(99, "end.line"), (1, "end.line")] {
+        let coverage = IstanbulFileCoverage {
+            path: "sample.ts".into(),
+            statements: vec![IstanbulStatement {
+                id: "unknown-end".into(),
+                location: IstanbulLocation {
+                    start,
+                    end: IstanbulEndPosition {
+                        line: end_line,
+                        column: None,
+                    },
+                },
+                count: 1,
+            }],
+        };
+
+        assert!(matches!(
+            correlate_file(&coverage, "sample.ts", &parsed),
+            Err(CorrelationError::InvalidLocation { field, .. }) if field == expected_field
+        ));
+    }
+}
+
+#[test]
+fn preserves_unknown_end_and_zero_count_after_correlation() {
+    let source = "function sample() { return 1; }\n";
+    let start = source.find("return 1;").expect("statement source");
+    let allocator = Allocator::default();
+    let parsed = parse_source(&allocator, source, SourceType::ts()).expect("valid TypeScript");
+    let coverage = IstanbulFileCoverage {
+        path: "sample.ts".into(),
+        statements: vec![IstanbulStatement {
+            id: "zero".into(),
+            location: IstanbulLocation {
+                start: position_for(source, start),
+                end: IstanbulEndPosition {
+                    line: 1,
+                    column: None,
+                },
+            },
+            count: 0,
+        }],
+    };
+
+    let statement = correlate_file(&coverage, "sample.ts", &parsed)
+        .expect("unknown end should correlate")
+        .into_iter()
+        .find(|observation| !observation.statements.is_empty())
+        .expect("statement should have an owner")
+        .statements
+        .into_iter()
+        .next()
+        .expect("one statement should be owned");
+
+    assert_eq!(statement.start as usize, start);
+    assert_eq!(statement.end, None);
+    assert_eq!(statement.count, 0);
+}
+
+#[test]
+fn rejects_duplicate_unknown_end_starts() {
+    let statements = vec![
+        StatementCoverage {
+            id: "first".into(),
+            start: 10,
+            end: None,
+            count: 0,
+        },
+        StatementCoverage {
+            id: "second".into(),
+            start: 10,
+            end: None,
+            count: 1,
+        },
+    ];
+
+    assert!(matches!(
+        assign_statements(&[], &statements),
+        Err(
+            codegauge_provider_typescript::OwnershipError::DuplicateStatementSpan {
+                start: 10,
+                end: None,
+            }
+        )
+    ));
+}
+
+#[test]
+fn rejects_ambiguous_unknown_end_ownership() {
+    let body_span = codegauge_provider_typescript::SourceSpan { start: 5, end: 15 };
+    let callables = vec![
+        Callable {
+            path: "sample.ts".into(),
+            name: "first".into(),
+            kind: CallableKind::Function,
+            span: codegauge_provider_typescript::SourceSpan { start: 0, end: 20 },
+            body_span,
+        },
+        Callable {
+            path: "sample.ts".into(),
+            name: "second".into(),
+            kind: CallableKind::Arrow,
+            span: codegauge_provider_typescript::SourceSpan { start: 1, end: 19 },
+            body_span,
+        },
+    ];
+    let statements = [StatementCoverage {
+        id: "ambiguous".into(),
+        start: 10,
+        end: None,
+        count: 1,
+    }];
+
+    assert!(matches!(
+        assign_statements(&callables, &statements),
+        Err(codegauge_provider_typescript::OwnershipError::AmbiguousStatement { .. })
+    ));
+}
+
+#[test]
+fn declares_unknown_end_start_ownership_semantics() {
+    let descriptor = <TypescriptProvider as MetricProvider>::descriptor(&TypescriptProvider::new());
+
+    assert!(
+        descriptor
+            .semantics
+            .iter()
+            .any(|value| value == "istanbul-unknown-end-start-ownership-v1")
+    );
+    assert!(
+        descriptor
+            .semantics
+            .iter()
+            .any(|value| value == "istanbul-statement")
+    );
 }
 
 #[test]
@@ -496,8 +703,8 @@ fn correlates_istanbul_utf16_columns_to_oxc_utf8_byte_spans() {
     let observations = correlate_file(&coverage, r"src\sample.ts", &parsed)
         .expect("Istanbul location should correlate");
     assert_eq!(observations.len(), 2);
-    assert_eq!(observations[0].statements[0].span.start as usize, start);
-    assert_eq!(observations[0].statements[0].span.end as usize, end);
+    assert_eq!(observations[0].statements[0].start as usize, start);
+    assert_eq!(observations[0].statements[0].end, Some(end as u32));
     assert_eq!(observations[0].covered_statements(), 1);
     assert_eq!(observations[0].total_statements(), 1);
     assert_eq!(observations[0].callable.name, "read");
@@ -559,9 +766,9 @@ fn rejects_duplicate_and_ambiguous_paths_and_invalid_boundaries() {
                     line: 99,
                     column: 0,
                 },
-                end: IstanbulPosition {
+                end: IstanbulEndPosition {
                     line: 99,
-                    column: 1,
+                    column: Some(1),
                 },
             },
             count: 1,
@@ -582,7 +789,10 @@ fn rejects_duplicate_and_ambiguous_paths_and_invalid_boundaries() {
             id: "zero-line".into(),
             location: IstanbulLocation {
                 start: IstanbulPosition { line: 0, column: 0 },
-                end: IstanbulPosition { line: 0, column: 1 },
+                end: IstanbulEndPosition {
+                    line: 0,
+                    column: Some(1),
+                },
             },
             count: 1,
         }],
@@ -622,7 +832,13 @@ fn rejects_duplicate_and_ambiguous_paths_and_invalid_boundaries() {
 fn location_for(source: &str, start: usize, end: usize) -> IstanbulLocation {
     IstanbulLocation {
         start: position_for(source, start),
-        end: position_for(source, end),
+        end: {
+            let position = position_for(source, end);
+            IstanbulEndPosition {
+                line: position.line,
+                column: Some(position.column),
+            }
+        },
     }
 }
 
@@ -636,4 +852,37 @@ fn position_for(source: &str, offset: usize) -> IstanbulPosition {
             + 1,
         column: source[line_start..offset].encode_utf16().count() as u32,
     }
+}
+
+fn owner_for_unknown_end(source: &str, text: &str, end_line: u32) -> String {
+    correlate_unknown_end(source, text, end_line).0
+}
+
+fn correlate_unknown_end(source: &str, text: &str, end_line: u32) -> (String, u32) {
+    let start = source.find(text).expect("statement source");
+    let position = position_for(source, start);
+    let allocator = Allocator::default();
+    let parsed = parse_source(&allocator, source, SourceType::ts()).expect("valid TypeScript");
+    let coverage = IstanbulFileCoverage {
+        path: "sample.ts".into(),
+        statements: vec![IstanbulStatement {
+            id: "0".into(),
+            location: IstanbulLocation {
+                start: position,
+                end: IstanbulEndPosition {
+                    line: end_line,
+                    column: None,
+                },
+            },
+            count: 1,
+        }],
+    };
+
+    let observation = correlate_file(&coverage, "sample.ts", &parsed)
+        .expect("unknown end has one owner")
+        .into_iter()
+        .find(|observation| !observation.statements.is_empty())
+        .expect("statement is owned");
+    let statement_start = observation.statements[0].start;
+    (observation.callable.name, statement_start)
 }
