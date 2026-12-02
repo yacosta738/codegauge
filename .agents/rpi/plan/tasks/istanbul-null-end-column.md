@@ -151,19 +151,47 @@ El 2026-12-02, el usuario autorizó publicar el release coordinado `0.4.0` despu
 - El run `46865069447` pasó `release-preflight`, pero `release-build/quality` falló en `python3 tests/release_provenance_tests.py`; `release-publish` quedó omitido. La GitHub Release existe sin assets y no se publicaron crates, paquetes npm ni imágenes OCI.
 - Causas: el runner ejecutaba `python3 tests/release_provenance_tests.py` sin instalar `pytest`; ese entry point falló porque el verificador exige el digest antiguo de `rust:1.100.0`, mientras el `Dockerfile` taggeado fija `rust:1.100.1` con digest. `Release Tag Carrier` rechazó además `npm/codegauge/package-lock.json`, un archivo generado por la actualización coordinada.
 - No repetir el workflow ni saltar pruebas. La recuperación autorizada debe preservar el tag `v0.4.0`, validar el código de runtime del tag y ejecutar todos los controles antes de publicar.
-- Estado al 2026-12-02: el usuario autorizó la recuperación estricta del tag existente; la PR #150 fue aprobada y fusionada. El preflight local pasó; falta integrar el ajuste que conecta `recovery=true` al validador.
+- Estado al 2026-12-02: el usuario autorizó la recuperación estricta del tag existente; las PR #150 y #152 fueron aprobadas y fusionadas. El preflight local final pasó para `main_sha=bbd6725`.
 
 ## Evidencia local: recuperación estricta
 
 - `release-preflight` comprobará que el SHA del tag es ancestro de `main`, validará el diff posterior contra una allowlist de herramientas de release y ejecutará la calidad en `main`.
 - El job `archives` conserva checkout explícito del SHA taggeado; el diff guard rechaza cualquier cambio posterior en fuentes, manifiestos, lockfiles o runtime.
-- Pasaron 42 tests de `pytest`, `tests/release_provenance_tests.py`, `tests/release_carrier_tests.py`, `tests/release_carrier_static_tests.py`, `actionlint` y `git diff --check`. El source diff `0aa19421` → `3e301be` y la identidad recovery pasan localmente; no se inició la recuperación ni se publicaron artefactos.
+- Pasaron 42 tests de `pytest`, `tests/release_provenance_tests.py`, `tests/release_carrier_tests.py`, `tests/release_carrier_static_tests.py`, `actionlint` y `git diff --check`. El source diff `0aa19421` → `bbd6725` y la identidad recovery pasan localmente; no se inició la recuperación ni se publicaron artefactos.
 
 ## Evidencia: PR #150 de recuperación `v0.4.0`
 
 - PR #150 (`https://github.com/yacosta738/codegauge/pull/150`) se fusionó desde `fix/release-v0.4.0-recovery`; el head aprobado es `c8471fe80a1259d1c35227fc451aa9f4b443a99f` y el merge commit es `3e301be794ac3e3b18214d6ca1c33f94e6349d1a`.
 - El run `46873993448` terminó `success` para el head aprobado. Pasaron calidad Rust/contratos, MSRV, wrappers npm Ubuntu/macOS y el artefacto Linux x86-64.
-- La Release `v0.4.0` continúa sin assets. El preflight local confirma `release-source-diff` e identidad recovery para release `0aa19421` y main `3e301be`; esperar a que el ajuste de `--recovery` se integre y pase CI antes del dispatch autorizado.
+- La Release `v0.4.0` continúa sin assets. El preflight local confirma `release-source-diff` e identidad recovery para release `0aa19421` y main `bbd6725`; confirmar que no haya otro dispatch activo antes de la ejecución autorizada.
+
+## Evidencia: PR #152 de identidad recovery
+
+- PR #152 se fusionó desde `fix/release-v0.4.0-recovery-dispatch`; el head aprobado es `5ae7312ffb1442570084f025e617d746733a7e69` y el merge commit es `bbd6725dfd85b3222223badad4fdf9512161cd50`.
+- El run `46886981702` terminó `success` para ese head; pasaron los cinco jobs, incluidos Rust/contratos, MSRV, wrappers npm en Ubuntu/macOS y artefacto Linux x86-64.
+- Antes del dispatch, el preflight local pasó para `release_sha=0aa19421b275323187679e6769168dff1c996446` y `main_sha=bbd6725dfd85b3222223badad4fdf9512161cd50`: `RELEASE SOURCE DIFF: PASS` e `RELEASE INPUT PROVENANCE: PASS`. La Release no tenía assets y no había otro dispatch activo.
+
+## Primer intento de recuperación `v0.4.0`
+
+- El run `46888532661` pasó `release-preflight`, calidad, `cargo-preflight` y siete de ocho jobs de archivo.
+- El job `archives (aarch64-apple-darwin, macos-15, native)` terminó `cancelled` tras 15:01 con `steps: []`, aunque el job tiene `timeout-minutes: 35`; no hay evidencia de error de compilación.
+- Por el fallo, `npm-preflight`, `release-verify`, `release-publish` y `oci-preflight` no empezaron. `v0.4.0` sigue sin assets y no se publicaron crates, npm u OCI.
+- Reintentar el job cancelado y sus dependencias con el mismo tag y `main_sha`; no cambiar el tag ni omitir controles.
+
+## Resultado del reintento `v0.4.0`
+
+- El run `46888532661` pasó preflight, calidad, procedencia, OCI preflight y todos los archives.
+- Los seis jobs Cargo y `publish-release` terminaron `success`; la Release `v0.4.0` contiene 24 assets (8 archives, 8 checksums y 8 manifiestos).
+- `publish-npm` falló en el primer paquete con `ENEEDAUTH`; `NPM_TOKEN` existe como secret, pero `setup-node` no definía `registry-url`, por lo que `NODE_AUTH_TOKEN` no se aplicó. Las consultas del primer paquete y del wrapper devuelven `E404`; no se publicó ningún paquete npm.
+- `publish-oci` quedó omitido porque depende de npm. No volver a publicar los crates; el recovery debe omitir sus seis jobs, mantener la validación y reanudar npm/OCI después del fix de autenticación.
+
+## Corrección local para reanudar npm/OCI
+
+- `release-publish.yml` omite los seis jobs Cargo solo en recovery; el job de assets conserva validación del tag y reenvía los archivos verificados con `--clobber`.
+- `publish-npm` configura `registry-url: https://registry.npmjs.org` y ejecuta `npm whoami` antes de publicar; si `NPM_TOKEN` no autoriza la cuenta, el job falla antes de publicar el primer paquete.
+- `publish-oci` mantiene su dependencia de éxito de npm, así que no publica imágenes si falla la autenticación o algún paquete.
+- La allowlist post-tag permite únicamente archivos de release, tests y la tarea RPI; cualquier cambio en fuentes, manifiestos, lockfiles o runtime detiene el recovery.
+- Pasaron 49 tests de release, `tests/release_carrier_tests.py`, `tests/release_carrier_static_tests.py`, `actionlint` y `git diff --check`. No se inició otra ejecución.
 
 ## Evidencia: empaquetado Linux x86-64
 

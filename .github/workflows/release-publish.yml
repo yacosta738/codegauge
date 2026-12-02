@@ -45,7 +45,7 @@ env:
 
 jobs:
   publish-cargo-model:
-    if: inputs.dry_run == false
+    if: inputs.dry_run == false && inputs.recovery == false
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -67,7 +67,7 @@ jobs:
 
   publish-cargo-core:
     needs: publish-cargo-model
-    if: inputs.dry_run == false
+    if: inputs.dry_run == false && inputs.recovery == false
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -90,7 +90,7 @@ jobs:
 
   publish-cargo-application:
     needs: publish-cargo-core
-    if: inputs.dry_run == false
+    if: inputs.dry_run == false && inputs.recovery == false
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -113,7 +113,7 @@ jobs:
 
   publish-cargo-provider:
     needs: publish-cargo-application
-    if: inputs.dry_run == false
+    if: inputs.dry_run == false && inputs.recovery == false
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -136,7 +136,7 @@ jobs:
 
   publish-cargo-provider-typescript:
     needs: publish-cargo-provider
-    if: inputs.dry_run == false
+    if: inputs.dry_run == false && inputs.recovery == false
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -159,7 +159,7 @@ jobs:
 
   publish-cargo-cli:
     needs: publish-cargo-provider-typescript
-    if: inputs.dry_run == false
+    if: inputs.dry_run == false && inputs.recovery == false
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -182,7 +182,7 @@ jobs:
 
   publish-release:
     needs: publish-cargo-cli
-    if: inputs.dry_run == false
+    if: always() && inputs.dry_run == false && (inputs.recovery == true || needs.publish-cargo-cli.result == 'success')
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -251,6 +251,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.14.0
+          registry-url: https://registry.npmjs.org
+      - name: Verify npm publisher authentication
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm whoami --registry=https://registry.npmjs.org
       - name: Publish verified platform packages, then wrapper
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
