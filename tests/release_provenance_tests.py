@@ -34,6 +34,7 @@ from scripts.verify_release_provenance import (  # noqa: E402
     validate_release_assets,
     publication_order,
     release_dispatch_count,
+    main as verify_release_provenance_main,
     write_binary_evidence,
 )
 
@@ -562,7 +563,9 @@ def test_historical_provenance_rejects_a_different_tree_or_graph_without_subset(
         )
 
 
-def test_release_assets_validate_manifests_checksums_and_required_inputs(tmp_path: Path) -> None:
+def test_release_assets_validate_manifests_checksums_and_required_inputs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
 
     archive = tmp_path / "codegauge-0.3.0-x86_64-unknown-linux-gnu.tar.gz"
 
@@ -595,6 +598,39 @@ def test_release_assets_validate_manifests_checksums_and_required_inputs(tmp_pat
     )
 
     assert result == {"manifest_count": 1, "archive_count": 1, "checksum_count": 1}
+    assert (
+        verify_release_provenance_main(
+            [
+                "archives",
+                "--release-version",
+                NEW_RELEASE_VERSION,
+                "--source-revision",
+                "a" * 40,
+                "--release-out",
+                str(tmp_path),
+                "--target",
+                "x86_64-unknown-linux-gnu",
+            ]
+        )
+        == 0
+    )
+    assert (
+        verify_release_provenance_main(
+            [
+                "archives",
+                "--release-version",
+                NEW_RELEASE_VERSION,
+                "--source-revision",
+                "a" * 40,
+                "--release-out",
+                str(tmp_path),
+                "--target",
+                "aarch64-unknown-linux-gnu",
+            ]
+        )
+        == 1
+    )
+    assert "target matrix is incomplete or unexpected" in capsys.readouterr().err
 
 
 def test_release_assets_can_require_an_exact_target_matrix(tmp_path: Path) -> None:

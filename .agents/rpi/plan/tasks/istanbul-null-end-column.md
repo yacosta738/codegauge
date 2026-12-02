@@ -103,3 +103,11 @@ El 2026-12-02, el usuario autorizó una sola rama final basada en `origin/main` 
 - La rama final es `fix/istanbul-null-end-column`, creada desde `743b9bb68ef1035465d9a280e238257ccd503c02`.
 - La CI debe comprobar explícitamente `x86_64` en el mismo job que ejecuta las pruebas y compila CodeGauge.
 - No se autorizan releases, publicaciones, tags ni workflows de release; se preservan los archivos locales sin seguimiento que no forman parte del cambio.
+
+## Autorización adicional: empaquetado en CI de la PR
+
+El 2026-12-02, el usuario autorizó agregar a la CI `pull_request` de la PR #147 la construcción y validación del artefacto Linux x86-64 desde el SHA de la PR. Esta autorización cubre solo la prueba del empaquetado y del binario extraído; no autoriza subir el archivo como publicación, crear tags ni ejecutar workflows de release.
+
+- El job usa Rust `1.100.0`, valida manifiesto, revisión fuente y checksum, y ejecuta el smoke test con el binario extraído.
+- El validador mantiene el comportamiento por defecto de exigir la matriz completa; el modo `--target` se limita al target Linux x86-64 del job.
+- La validación queda en la misma rama y PR; no se crea una segunda PR ni se modifica el repositorio piloto.

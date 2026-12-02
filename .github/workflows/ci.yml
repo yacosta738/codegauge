@@ -47,6 +47,79 @@ jobs:
       - name: Release recovery workflow contracts
         run: python3 tests/release_carrier_static_tests.py
 
+  release-artifact:
+    name: Linux x86_64 release artifact
+    needs: quality
+    runs-on: ubuntu-26.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Verify Linux x86_64 runner and PR revision
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "x86_64"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install release Rust 1.100.0 and target
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup target add --toolchain 1.100.0 x86_64-unknown-linux-gnu
+      - name: Read synchronized CodeGauge version
+        id: release_metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(cargo +1.100.0 metadata --locked --no-deps --format-version 1 | python3 -c '
+          import json
+          import re
+          import sys
+
+          packages = json.load(sys.stdin)["packages"]
+          versions = [package["version"] for package in packages if package["name"] == "codegauge-cli"]
+          if len(versions) != 1 or not re.fullmatch(r"(0|[1-9][0-9]*)\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", versions[0]):
+              raise SystemExit("expected one valid codegauge-cli package version")
+          print(versions[0])
+          ')"
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - name: Build release CodeGauge CLI
+        run: cargo +1.100.0 build --release --locked --package codegauge-cli --bin codegauge --target x86_64-unknown-linux-gnu
+      - name: Verify release binary provenance
+        env:
+          VERSION: ${{ steps.release_metadata.outputs.version }}
+        run: |
+          python3 scripts/verify_release_provenance.py binary \
+            --binary target/x86_64-unknown-linux-gnu/release/codegauge \
+            --version "$VERSION" \
+            --target x86_64-unknown-linux-gnu \
+            --mode native \
+            --evidence-output binary-evidence.json
+      - name: Package and verify release archive
+        env:
+          VERSION: ${{ steps.release_metadata.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 scripts/package_release.py \
+            --binary target/x86_64-unknown-linux-gnu/release/codegauge \
+            --target x86_64-unknown-linux-gnu \
+            --version "$VERSION" \
+            --revision "$GITHUB_SHA" \
+            --rust-toolchain 1.100.0 \
+            --binary-evidence binary-evidence.json \
+            --output-dir release-out
+          python3 scripts/verify_release_provenance.py archives \
+            --release-version "$VERSION" \
+            --source-revision "$GITHUB_SHA" \
+            --release-out release-out \
+            --target x86_64-unknown-linux-gnu
+          archive="codegauge-${VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          test "$(tar -tzf "release-out/$archive")" = "codegauge"
+          mkdir -p release-out/extracted
+          tar -xzf "release-out/$archive" -C release-out/extracted
+          test -x release-out/extracted/codegauge
+      - name: Agent Harness smoke test on packaged binary
+        run: python3 tests/agent_harness_smoke.py
+        env:
+          CODEGAUGE_BIN: ${{ github.workspace }}/release-out/extracted/codegauge
+
   msrv:
     name: Minimum supported Rust version
     runs-on: ubuntu-26.04
