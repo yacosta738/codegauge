@@ -382,6 +382,42 @@ def run_checks() -> list[str]:
             if marker in artifact_job:
                 errors.append(f"PR release-artifact job must not publish or create release identity: {marker}")
 
+    if "  release-preflight:\n" not in build:
+        errors.append("release build workflow is missing its preflight job")
+    else:
+        preflight_job = build.split("  release-preflight:\n", 1)[1].split("\n  quality:\n", 1)[0]
+        for marker in (
+            "ref: ${{ inputs.main_sha }}",
+            'test "$(git rev-parse HEAD)" = "$MAIN_SHA"',
+            'test "$(git describe --tags --exact-match "$RELEASE_SHA")" = "$RELEASE_REF"',
+            'git merge-base --is-ancestor "$RELEASE_SHA" "$MAIN_SHA"',
+            'git diff --name-only --no-renames -z "$RELEASE_SHA" "$MAIN_SHA" > "$RUNNER_TEMP/release-source-diff.bin"',
+            'python3 scripts/verify_release_provenance.py release-source-diff',
+            '--paths-file "$RUNNER_TEMP/release-source-diff.bin"',
+        ):
+            if marker not in preflight_job:
+                errors.append(f"release preflight is missing tag/source equivalence validation: {marker}")
+
+    if "  quality:\n" not in build or "\n  archives:\n" not in build:
+        errors.append("release build workflow is missing its quality job")
+    else:
+        quality_job = build.split("  quality:\n", 1)[1].split("\n  archives:\n", 1)[0]
+        for marker in (
+            "ref: ${{ inputs.main_sha }}",
+            'python3 -m venv "$RUNNER_TEMP/codegauge-release-tests"',
+            '"$RUNNER_TEMP/codegauge-release-tests/bin/python" -m pip install --disable-pip-version-check "pytest==9.2.0"',
+            '"$RUNNER_TEMP/codegauge-release-tests/bin/python" tests/release_provenance_tests.py',
+            '"$RUNNER_TEMP/codegauge-release-tests/bin/python" tests/release_carrier_tests.py',
+            '"$RUNNER_TEMP/codegauge-release-tests/bin/python" -m pytest -q tests/release_provenance_tests.py tests/recover_release_github_tests.py tests/release_carrier_tests.py',
+        ):
+            if marker not in quality_job:
+                errors.append(f"release quality job is missing safe Python test setup: {marker}")
+
+    if "  archives:\n" in build:
+        archives_job = build.split("  archives:\n", 1)[1]
+        if "ref: ${{ inputs.release_sha }}" not in archives_job:
+            errors.append("release archives must build from the immutable tagged release SHA")
+
     return errors
 
 

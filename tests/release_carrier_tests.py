@@ -12,6 +12,8 @@ import re
 import subprocess
 import sys
 import tempfile
+from copy import deepcopy
+from difflib import unified_diff
 from pathlib import Path
 from shutil import copytree, ignore_patterns
 
@@ -422,6 +424,50 @@ def valid_npm_entry(path: str = "npm/codegauge/package.json") -> dict[str, objec
     )
 
 
+def valid_npm_lock_entry(
+    *, version: str = VERSION, previous_version: str = "0.1.0"
+) -> dict[str, object]:
+    path = "npm/codegauge/package-lock.json"
+    before = json.loads((ROOT / path).read_text(encoding="utf-8"))
+    before["version"] = previous_version
+    before_root = before["packages"][""]
+    before_root["version"] = previous_version
+    optional_dependencies = before_root["optionalDependencies"]
+    for package, _ in optional_dependencies.items():
+        optional_dependencies[package] = previous_version
+        before["packages"][f"node_modules/{package}"].pop("version", None)
+
+    after = deepcopy(before)
+    after["version"] = version
+    after_root = after["packages"][""]
+    after_root["version"] = version
+    for package in after_root["optionalDependencies"]:
+        after_root["optionalDependencies"][package] = version
+        after["packages"][f"node_modules/{package}"]["version"] = version
+
+    before_text = json.dumps(before, indent=2) + "\n"
+    after_text = json.dumps(after, indent=2) + "\n"
+    diff_lines = list(
+        unified_diff(
+            before_text.splitlines(),
+            after_text.splitlines(),
+            fromfile=f"a/{path}",
+            tofile=f"b/{path}",
+            n=3,
+            lineterm="",
+        )
+    )[2:]
+    patch = "\n".join(diff_lines)
+    additions = sum(line.startswith("+") for line in diff_lines)
+    deletions = sum(line.startswith("-") for line in diff_lines)
+    return carrier_content_entry(
+        path,
+        patch,
+        additions=additions,
+        deletions=deletions,
+    )
+
+
 CORE_STAGE_A_DIFF = [
     valid_root_cargo_entry(),
     valid_lock_entry(),
@@ -724,11 +770,35 @@ def test_release_please_npm_base_api_hunk_only_patch() -> None:
     validate_stage_a_diff([*CORE_STAGE_A_DIFF[:3], entry], version=VERSION)
 
 
+def test_stage_a_diff_accepts_synchronized_npm_package_lock() -> None:
+    entry = valid_npm_lock_entry()
+    assert entry["additions"] == 20
+    assert entry["deletions"] == 14
+    validate_stage_a_diff([*CORE_STAGE_A_DIFF, entry], version=VERSION)
+
+
+def test_stage_a_diff_rejects_unexpected_npm_package_lock_version() -> None:
+    entry = valid_npm_lock_entry()
+    patch = entry["patch"]
+    assert isinstance(patch, str)
+    entry["patch"] = patch.replace(
+        f'+      "version": "{VERSION}"',
+        '+      "version": "9.9.9"',
+        1,
+    )
+    assert_fails(
+        lambda: validate_stage_a_diff([*CORE_STAGE_A_DIFF, entry], version=VERSION),
+        "carrier accepted an unexpected npm package-lock version",
+    )
+
+
 def main() -> int:
     test_manual_replay_event_selection()
     test_private_conformance_api_hunk_only_patch()
     test_modified_generated_changelog_patch()
     test_release_please_npm_base_api_hunk_only_patch()
+    test_stage_a_diff_accepts_synchronized_npm_package_lock()
+    test_stage_a_diff_rejects_unexpected_npm_package_lock_version()
     fixture = copy_release_tree()
     try:
         record = validate_carrier_event(

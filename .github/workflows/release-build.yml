@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.release_sha }}
+          ref: ${{ inputs.main_sha }}
           fetch-depth: 0
       - name: Install Rust 1.100.0
         run: rustup toolchain install 1.100.0 --profile minimal
@@ -66,10 +66,14 @@ jobs:
             exit 1
           fi
           git fetch --force origin main:refs/remotes/origin/main
-          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
-          test "$(git describe --tags --exact-match HEAD)" = "$RELEASE_REF"
+          test "$(git rev-parse HEAD)" = "$MAIN_SHA"
+          test "$(git describe --tags --exact-match "$RELEASE_SHA")" = "$RELEASE_REF"
           test "$(git rev-parse "${RELEASE_REF}^{commit}")" = "$RELEASE_SHA"
+          git merge-base --is-ancestor "$RELEASE_SHA" "$MAIN_SHA"
           git merge-base --is-ancestor "$MAIN_SHA" refs/remotes/origin/main
+          git diff --name-only --no-renames -z "$RELEASE_SHA" "$MAIN_SHA" > "$RUNNER_TEMP/release-source-diff.bin"
+          python3 scripts/verify_release_provenance.py release-source-diff \
+            --paths-file "$RUNNER_TEMP/release-source-diff.bin"
           args=(
             inputs
             --release-tag "$RELEASE_REF"
@@ -90,7 +94,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.release_sha }}
+          ref: ${{ inputs.main_sha }}
           fetch-depth: 0
       - name: Install Rust 1.100.0
         run: rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy
@@ -101,7 +105,15 @@ jobs:
       - run: python3 tests/bootstrap_checks.py
       - run: python3 tests/readme_checks.py
       - run: python3 tests/distribution_checks.py
-      - run: python3 tests/release_provenance_tests.py
+      - name: Install release test dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/codegauge-release-tests"
+          "$RUNNER_TEMP/codegauge-release-tests/bin/python" -m pip install --disable-pip-version-check "pytest==9.2.0"
+      - name: Run release provenance and carrier checks
+        run: |
+          "$RUNNER_TEMP/codegauge-release-tests/bin/python" tests/release_provenance_tests.py
+          "$RUNNER_TEMP/codegauge-release-tests/bin/python" tests/release_carrier_tests.py
+          "$RUNNER_TEMP/codegauge-release-tests/bin/python" -m pytest -q tests/release_provenance_tests.py tests/recover_release_github_tests.py tests/release_carrier_tests.py
       - run: python3 tests/oci_distribution_tests.py
 
   archives:

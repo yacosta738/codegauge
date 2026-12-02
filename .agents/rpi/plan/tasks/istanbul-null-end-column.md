@@ -132,6 +132,33 @@ El 2026-12-02, el usuario autorizó publicar el release coordinado `0.4.0` despu
 - Pasaron el harness runtime `17.6.0`, `node --check`, la validación JSON, `tests/release_carrier_static_tests.py` y `git diff --check`. No se creó tag/release ni se cambió la etiqueta de la PR #75.
 - Antes de repetir Stage A, integrar la corrección con aprobación autorizada y retirar solo la etiqueta obsoleta `autorelease: pending` de la PR #75. El merge de esa corrección requiere autorización explícita independiente.
 
+## Evidencia: PR #148 de Release Please
+
+- PR #148 está abierta desde `fix/release-please-unblock-0.4.0`; head `475ec1ba8d7f2d035010b0f6d49f90d586e19f8a`, base `852d52a92af048a676357276da28508e945e856f`.
+- El run `46859893667` terminó `success` para el SHA de la PR. Pasaron calidad Rust/contratos, MSRV, wrappers npm macOS/Ubuntu, el artefacto Linux x86-64 y CodeRabbit.
+- La PR #148 pasó de `REVIEW_REQUIRED` a `APPROVED` y `MERGED`; GitHub muestra el merge externo para el SHA `475ec1ba8d7f2d035010b0f6d49f90d586e19f8a`. Verificar el Stage A posterior y el estado de la PR histórica #75 antes de retirar etiquetas o crear un tag.
+
+## Evidencia: PR de release coordinado `0.4.0`
+
+- Después de retirar únicamente `autorelease: pending` de la PR histórica #75, Stage A `46862782740` creó la PR #149 `chore(main): release 0.4.0`. No creó tags ni releases.
+- La PR #149 apunta de `e6cf585e4e43bc7295d12e6014b836e94958f6e8` a `92346e0524cbe2796e3489732765e8de0c2475d6`. El diff contiene los crates runtime, siete paquetes npm, los pins privados de conformance, manifiestos/lockfiles, README y fixtures golden.
+- El run `46863006379` terminó `success` para el SHA `92346e0524cbe2796e3489732765e8de0c2475d6`; pasaron pruebas/controles Rust y MSRV, wrappers npm en Ubuntu/macOS y el empaquetado/smoke de Linux x86-64.
+- La PR #149 recibió aprobación y fue fusionada con autorización explícita del usuario. La publicación inicial de `v0.4.0` y el resultado del workflow se registran en la sección siguiente.
+
+## Resultado de la publicación inicial `v0.4.0`
+
+- El usuario autorizó fusionar la PR #149 y publicar la familia coordinada. Tras el merge, GitHub creó el tag y la Release `v0.4.0`.
+- El run `46865069447` pasó `release-preflight`, pero `release-build/quality` falló en `python3 tests/release_provenance_tests.py`; `release-publish` quedó omitido. La GitHub Release existe sin assets y no se publicaron crates, paquetes npm ni imágenes OCI.
+- Causas: el runner ejecutaba `python3 tests/release_provenance_tests.py` sin instalar `pytest`; ese entry point falló porque el verificador exige el digest antiguo de `rust:1.100.0`, mientras el `Dockerfile` taggeado fija `rust:1.100.1` con digest. `Release Tag Carrier` rechazó además `npm/codegauge/package-lock.json`, un archivo generado por la actualización coordinada.
+- No repetir el workflow ni saltar pruebas. La recuperación autorizada debe preservar el tag `v0.4.0`, validar el código de runtime del tag y ejecutar todos los controles antes de publicar.
+- Estado al 2026-12-02: el usuario autorizó una PR adicional para corregir estos controles y la recuperación estricta del tag existente; la PR está en preparación local.
+
+## Evidencia local: recuperación estricta
+
+- `release-preflight` comprobará que el SHA del tag es ancestro de `main`, validará el diff posterior contra una allowlist de herramientas de release y ejecutará la calidad en `main`.
+- El job `archives` conserva checkout explícito del SHA taggeado; el diff guard rechaza cualquier cambio posterior en fuentes, manifiestos, lockfiles o runtime.
+- Pasaron 41 tests de `pytest`, `tests/release_provenance_tests.py`, `tests/release_carrier_tests.py`, `tests/release_carrier_static_tests.py`, `actionlint` y `git diff --check`. No se inició la recuperación ni se publicaron artefactos.
+
 ## Evidencia: empaquetado Linux x86-64
 
 - La ejecución `46853702359`, job `Linux x86_64 release artifact`, pasó para la PR #147. GitHub Actions comprobó arquitectura `x86_64`, compiló con Rust `1.100.0` y validó procedencia del binario.
