@@ -394,6 +394,7 @@ def run_checks() -> list[str]:
             'git diff --name-only --no-renames -z "$RELEASE_SHA" "$MAIN_SHA" > "$RUNNER_TEMP/release-source-diff.bin"',
             'python3 scripts/verify_release_provenance.py release-source-diff',
             '--paths-file "$RUNNER_TEMP/release-source-diff.bin"',
+            'if [[ "$RECOVERY" == "true" ]]; then args+=(--recovery); fi',
         ):
             if marker not in preflight_job:
                 errors.append(f"release preflight is missing tag/source equivalence validation: {marker}")

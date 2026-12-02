@@ -654,12 +654,13 @@ def validate_release_identity(
     main_sha: str,
     tag_revision: str,
     main_revision: str,
+    recovery: bool = False,
 ) -> str:
-    """Validate the exact release-please tag and its merged-main revision.
+    """Validate the exact release tag and the expected main revision.
 
-    Both the release-please output SHA and the expected merged-main SHA are checked
-    against the resolved tag.  A tag that merely happens to match the semver shape
-    cannot pass this boundary.
+    Normal tag builds require the release tag and main revision to be identical.
+    Recovery builds may validate a later main revision; their ancestry is checked
+    separately by ``validate_inputs``.
     """
 
     version = version_from_tag(release_tag)
@@ -669,7 +670,9 @@ def validate_release_identity(
     require_sha(main_revision, "main revision")
     if tag_revision != release_sha:
         raise ProvenanceError("release-please tag does not resolve to release_sha")
-    if tag_revision != main_sha or main_revision != main_sha:
+    if main_revision != main_sha:
+        raise ProvenanceError("main ref does not resolve to main_sha")
+    if not recovery and tag_revision != main_sha:
         raise ProvenanceError("release tag does not point to the expected merged-main commit")
     return version
 
@@ -2074,6 +2077,7 @@ def validate_inputs(args: argparse.Namespace) -> None:
         main_sha=args.main_sha,
         tag_revision=tag_revision,
         main_revision=args.main_sha,
+        recovery=args.recovery,
     )
     git_is_ancestor(args.release_sha, args.main_sha)
     git_is_ancestor(args.main_sha, origin_main_revision)
@@ -2104,6 +2108,7 @@ def parser() -> argparse.ArgumentParser:
     inputs.add_argument("--release-url", default="")
     inputs.add_argument("--repository", default=REPOSITORY)
     inputs.add_argument("--dry-run", action="store_true")
+    inputs.add_argument("--recovery", action="store_true")
 
     source_diff = subcommands.add_parser("release-source-diff")
     source_diff.add_argument("--paths-file", type=Path, required=True)
