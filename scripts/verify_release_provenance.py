@@ -533,9 +533,22 @@ def publication_order(workflow: str) -> tuple[str, ...]:
         "if: always() && inputs.dry_run == false && "
         "(inputs.recovery == true || needs.publish-cargo-cli.result == 'success')"
     )
-    if "continue-on-error" in publication_jobs or recovery_release_guard not in publication_jobs:
+    recovery_npm_guard = (
+        "if: always() && inputs.dry_run == false && "
+        "needs.publish-release.result == 'success'"
+    )
+    if (
+        "continue-on-error" in publication_jobs
+        or recovery_release_guard not in publication_jobs
+        or recovery_npm_guard not in publication_jobs
+    ):
         raise ProvenanceError("publication workflow must stop later stages after failure")
-    if "if: always()" in publication_jobs.replace(recovery_release_guard, "", 1):
+    publication_without_recovery_guards = publication_jobs.replace(
+        recovery_release_guard,
+        "",
+        1,
+    ).replace(recovery_npm_guard, "", 1)
+    if "if: always()" in publication_without_recovery_guards:
         raise ProvenanceError("publication workflow must stop later stages after failure")
     return ("cargo", "npm", "oci")
 

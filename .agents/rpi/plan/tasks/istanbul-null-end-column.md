@@ -185,13 +185,26 @@ El 2026-12-02, el usuario autorizó publicar el release coordinado `0.4.0` despu
 - `publish-npm` falló en el primer paquete con `ENEEDAUTH`; `NPM_TOKEN` existe como secret, pero `setup-node` no definía `registry-url`, por lo que `NODE_AUTH_TOKEN` no se aplicó. Las consultas del primer paquete y del wrapper devuelven `E404`; no se publicó ningún paquete npm.
 - `publish-oci` quedó omitido porque depende de npm. No volver a publicar los crates; el recovery debe omitir sus seis jobs, mantener la validación y reanudar npm/OCI después del fix de autenticación.
 
+## Resultado de recovery posterior a PR #153
+
+- El run `46903967015` pasó preflight, calidad, los ocho archives, npm preflight, release verification y OCI preflight.
+- Los seis jobs Cargo se omitieron como estaba previsto. `publish-release` volvió a subir los 24 assets con éxito.
+- `publish-npm` y `publish-oci` quedaron `skipped` por el `success()` implícito ante los jobs Cargo omitidos; `npm whoami` no se ejecutó y no se publicaron paquetes npm ni imágenes OCI.
+
 ## Corrección local para reanudar npm/OCI
 
 - `release-publish.yml` omite los seis jobs Cargo solo en recovery; el job de assets conserva validación del tag y reenvía los archivos verificados con `--clobber`.
 - `publish-npm` configura `registry-url: https://registry.npmjs.org` y ejecuta `npm whoami` antes de publicar; si `NPM_TOKEN` no autoriza la cuenta, el job falla antes de publicar el primer paquete.
-- `publish-oci` mantiene su dependencia de éxito de npm, así que no publica imágenes si falla la autenticación o algún paquete.
-- La allowlist post-tag permite únicamente archivos de release, tests y la tarea RPI; cualquier cambio en fuentes, manifiestos, lockfiles o runtime detiene el recovery.
-- Pasaron 49 tests de release, `tests/release_carrier_tests.py`, `tests/release_carrier_static_tests.py`, `actionlint` y `git diff --check`. No se inició otra ejecución.
+- Npm y OCI usan `always()` con comprobaciones del resultado de su dependencia directa para seguir después del skip intencional de Cargo y detenerse ante cualquier fallo.
+- `publish-oci` mantiene su dependencia de éxito de npm; la allowlist post-tag solo admite workflows, validadores, tests y la tarea RPI.
+- Pasaron 49 tests de release, runners de carrier, tests estáticos, `actionlint` y `git diff --check`. El guard adicional de dependencias está en preparación local para una PR de seguimiento; no se inició otra ejecución.
+
+## Evidencia: PR #153 de recuperación npm/OCI
+
+- PR #153 (`https://github.com/yacosta738/codegauge/pull/153`) fue aprobada y fusionada desde `fix/release-v0.4.0-npm-oci`; el head aprobado es `759fab9dc7c7e8b787488d579ea3265285f13a26` y el merge commit es `adff454ef01dd979e9b0d1f00d826de2dbf49668`.
+- El run `46900317893` terminó `success`; pasaron Rust/contratos, MSRV, wrappers npm Ubuntu/macOS, artefacto Linux x86-64 y CodeRabbit.
+- Antes del recovery `46903967015`, el preflight estricto pasó: `RELEASE SOURCE DIFF: PASS` y `RELEASE INPUT PROVENANCE: PASS` para tag `0aa19421b275323187679e6769168dff1c996446` y main `adff454ef01dd979e9b0d1f00d826de2dbf49668`; había 24 assets y no había otro recovery activo. Cargo se omitió.
+- Confirmación remota previa al dispatch: la Release conserva exactamente 24 assets, el tag apunta al SHA esperado y `gh run list` no muestra workflows `release.yml` activos. Usar recovery oficial con el mismo tag, `dry_run=false`, `recovery=true` y main `adff454`; los jobs Cargo se omiten.
 
 ## Evidencia: empaquetado Linux x86-64
 

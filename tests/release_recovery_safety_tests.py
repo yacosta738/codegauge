@@ -145,10 +145,21 @@ def test_publish_recovery_skips_completed_channels_and_authenticates_npm_first()
     )
     npm_job = job_section("publish-npm")
     assert "needs: publish-release" in npm_job
-    assert "if: inputs.dry_run == false" in npm_job
+    assert (
+        "if: always() && inputs.dry_run == false && "
+        "needs.publish-release.result == 'success'"
+        in npm_job
+    )
     assert "registry-url: https://registry.npmjs.org" in npm_job
     assert "NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}" in npm_job
     assert "npm whoami --registry=https://registry.npmjs.org" in npm_job
     assert npm_job.index("Verify npm publisher authentication") < npm_job.index(
         "Publish verified platform packages, then wrapper"
+    )
+    oci_job = job_section("publish-oci")
+    assert "needs: publish-npm" in oci_job
+    assert (
+        "if: always() && inputs.dry_run == false && "
+        "needs.publish-npm.result == 'success'"
+        in oci_job
     )
