@@ -112,6 +112,26 @@ El 2026-12-02, el usuario autorizó agregar a la CI `pull_request` de la PR #147
 - El validador mantiene el comportamiento por defecto de exigir la matriz completa; el modo `--target` se limita al target Linux x86-64 del job.
 - La validación queda en la misma rama y PR; no se crea una segunda PR ni se modifica el repositorio piloto.
 
+## Autorización adicional: release coordinado `0.4.0`
+
+El 2026-12-02, el usuario autorizó publicar el release coordinado `0.4.0` después de integrar la PR #147 y preparar el tag canónico. Esta autorización reemplaza los límites anteriores de no publicar, crear el tag ni ejecutar el workflow de release, solo para esta entrega.
+
+- Usar el flujo oficial de Release Please y `release-on-tag`; no crear versiones ni editar manifiestos sincronizados manualmente.
+- La publicación oficial incluye crates, paquetes npm, imágenes OCI y assets de GitHub Release.
+- El archivo `0.3.0` de CI es evidencia de empaquetado únicamente; no es el candidato de publicación.
+- Mantener las validaciones de procedencia y calidad; no cambiar la comparación del piloto ni convertirla en gate.
+- Estado al 2026-12-02: GitHub registra una revisión `APPROVED` para el SHA `03b7dbec84ff83dff810120de1a7b1e6a12b8c28` y la PR #147 figura como `MERGED`. Continuar con la PR de versiones de Release Please y sus checks antes de crear el tag canónico.
+- Bloqueo: Release Please Stage A `46856595276` no creó una PR nueva porque detectó la PR histórica #75 integrada con versión `0.3.0` y sin tag; el repositorio no tiene tags ni releases. La recuperación de `v0.3.0` no está autorizada y el registro de recuperación señala una discrepancia de perfil en el binario histórico; además, el tag dispara el flujo de publicación completo. No iniciar esa recuperación para liberar `0.4.0`.
+- El usuario autorizó un cambio acotado al flujo Release Please para superar el PR histórico #75 sin crear ni publicar `0.3.0`, con pruebas y validaciones, y luego continuar la versión coordinada `0.4.0`.
+
+## Evidencia: corrección local del flujo Release Please
+
+- El runtime `17.6.0` generaba `chore: release main` sin versión cuando faltaba el patrón grupal; el harness reprodujo este fallo antes del cambio.
+- `release-please-config.json` define `group-pull-request-title-pattern` con `${version}`. El harness pasa esta opción al `Manifest` y comprueba con `PullRequestTitle.parse` que el título generado se analiza como `0.4.0`.
+- El escenario runtime usa `Release-As: 0.4.0` para evitar editar a mano los manifiestos coordinados; la PR que introduzca el fix debe incluir ese trailer en el commit que provoca el release.
+- Pasaron el harness runtime `17.6.0`, `node --check`, la validación JSON, `tests/release_carrier_static_tests.py` y `git diff --check`. No se creó tag/release ni se cambió la etiqueta de la PR #75.
+- Antes de repetir Stage A, integrar la corrección con aprobación autorizada y retirar solo la etiqueta obsoleta `autorelease: pending` de la PR #75. El merge de esa corrección requiere autorización explícita independiente.
+
 ## Evidencia: empaquetado Linux x86-64
 
 - La ejecución `46853702359`, job `Linux x86_64 release artifact`, pasó para la PR #147. GitHub Actions comprobó arquitectura `x86_64`, compiló con Rust `1.100.0` y validó procedencia del binario.
