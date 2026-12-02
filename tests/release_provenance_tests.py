@@ -540,6 +540,37 @@ def test_release_source_diff_allows_only_release_validation_changes() -> None:
         )
 
 
+def test_release_identity_recovery_allows_later_main_commit() -> None:
+    assert (
+        validate_release_identity(
+            release_tag="v0.4.0",
+            release_sha="a" * 40,
+            main_sha="b" * 40,
+            tag_revision="a" * 40,
+            main_revision="b" * 40,
+            recovery=True,
+        )
+        == "0.4.0"
+    )
+    with pytest.raises(ProvenanceError, match="release tag does not point"):
+        validate_release_identity(
+            release_tag="v0.4.0",
+            release_sha="a" * 40,
+            main_sha="b" * 40,
+            tag_revision="a" * 40,
+            main_revision="b" * 40,
+        )
+    with pytest.raises(ProvenanceError, match="main ref does not resolve"):
+        validate_release_identity(
+            release_tag="v0.4.0",
+            release_sha="a" * 40,
+            main_sha="b" * 40,
+            tag_revision="a" * 40,
+            main_revision="c" * 40,
+            recovery=True,
+        )
+
+
 def test_release_source_diff_cli_reads_nul_separated_paths(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
