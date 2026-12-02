@@ -24,6 +24,7 @@ def run_checks() -> list[str]:
     publish = (WORKFLOW_DIR / "release-publish.yml").read_text(encoding="utf-8")
     recovery = (WORKFLOW_DIR / "release-recovery.yml").read_text(encoding="utf-8")
     rehearsal = (WORKFLOW_DIR / "linux-build-rehearsal.yml").read_text(encoding="utf-8")
+    ci = (WORKFLOW_DIR / "ci.yml").read_text(encoding="utf-8")
 
     plan_upload = recovery.split("- name: Upload planning audit", 1)[1].split(
         "\n  recover:", 1
@@ -342,6 +343,44 @@ def run_checks() -> list[str]:
     ):
         if marker in rehearsal:
             errors.append(f"Linux build rehearsal must not invoke release or publication behavior: {marker}")
+
+    if "  release-artifact:\n" not in ci:
+        errors.append("pull request CI is missing the Linux release-artifact validation job")
+    else:
+        artifact_job = ci.split("  release-artifact:\n", 1)[1].split("\n  msrv:\n", 1)[0]
+        for marker in (
+            "needs: quality",
+            'test "$(uname -m)" = "x86_64"',
+            'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"',
+            'cargo +1.100.0 build --release --locked --package codegauge-cli --bin codegauge --target x86_64-unknown-linux-gnu',
+            "scripts/verify_release_provenance.py binary",
+            "scripts/package_release.py",
+            'scripts/verify_release_provenance.py archives',
+            '--source-revision "$GITHUB_SHA"',
+            "--target x86_64-unknown-linux-gnu",
+            'tar -tzf "release-out/$archive"',
+            'tar -xzf "release-out/$archive"',
+            "CODEGAUGE_BIN: ${{ github.workspace }}/release-out/extracted/codegauge",
+            "python3 tests/agent_harness_smoke.py",
+        ):
+            if marker not in artifact_job:
+                errors.append(f"PR release-artifact job is missing validation behavior: {marker}")
+        ordered_markers = (
+            'cargo +1.100.0 build --release --locked --package codegauge-cli --bin codegauge --target x86_64-unknown-linux-gnu',
+            "scripts/verify_release_provenance.py binary",
+            "scripts/package_release.py",
+            "scripts/verify_release_provenance.py archives",
+            'tar -tzf "release-out/$archive"',
+            'tar -xzf "release-out/$archive"',
+            "python3 tests/agent_harness_smoke.py",
+        )
+        if all(marker in artifact_job for marker in ordered_markers) and list(
+            map(artifact_job.index, ordered_markers)
+        ) != sorted(map(artifact_job.index, ordered_markers)):
+            errors.append("PR release-artifact job must verify provenance and checksum before extraction and smoke testing")
+        for marker in ("gh release", "git tag", "cargo publish", "npm publish", "docker push"):
+            if marker in artifact_job:
+                errors.append(f"PR release-artifact job must not publish or create release identity: {marker}")
 
     return errors
 

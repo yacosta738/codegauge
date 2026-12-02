@@ -4,7 +4,8 @@ use std::{collections::BTreeSet, error::Error, fmt};
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StatementCoverage {
     pub id: String,
-    pub span: SourceSpan,
+    pub start: u32,
+    pub end: Option<u32>,
     pub count: u64,
 }
 
@@ -21,7 +22,7 @@ pub enum OwnershipError {
     },
     DuplicateStatementSpan {
         start: u32,
-        end: u32,
+        end: Option<u32>,
     },
     AmbiguousStatement {
         id: String,
@@ -34,6 +35,7 @@ impl fmt::Display for OwnershipError {
         match self {
             Self::DuplicateStatementId { id } => write!(formatter, "duplicate statement id: {id}"),
             Self::DuplicateStatementSpan { start, end } => {
+                let end = end.map_or_else(|| "unknown".to_owned(), |end| end.to_string());
                 write!(formatter, "duplicate statement span: {start}-{end}")
             }
             Self::AmbiguousStatement { id, callable_ids } => {
@@ -65,16 +67,16 @@ pub fn assign_statements(
                 id: statement.id.clone(),
             });
         }
-        if !statement_spans.insert((statement.span.start, statement.span.end)) {
+        if !statement_spans.insert((statement.start, statement.end)) {
             return Err(OwnershipError::DuplicateStatementSpan {
-                start: statement.span.start,
-                end: statement.span.end,
+                start: statement.start,
+                end: statement.end,
             });
         }
 
         let candidates: Vec<_> = callables
             .iter()
-            .filter(|callable| contains(callable.body_span, statement.span))
+            .filter(|callable| contains_statement(callable.body_span, statement))
             .collect();
         let deepest: Vec<_> = candidates
             .iter()
@@ -104,8 +106,8 @@ pub fn assign_statements(
 
     owned.sort_by(|left, right| {
         left.statement
-            .span
-            .cmp(&right.statement.span)
+            .start
+            .cmp(&right.statement.start)
             .then_with(|| left.statement.id.cmp(&right.statement.id))
             .then_with(|| left.callable_id.cmp(&right.callable_id))
     });
@@ -114,4 +116,17 @@ pub fn assign_statements(
 
 fn contains(outer: SourceSpan, inner: SourceSpan) -> bool {
     inner.start >= outer.start && inner.end <= outer.end
+}
+
+fn contains_statement(outer: SourceSpan, statement: &StatementCoverage) -> bool {
+    match statement.end {
+        Some(end) => contains(
+            outer,
+            SourceSpan {
+                start: statement.start,
+                end,
+            },
+        ),
+        None => statement.start >= outer.start && statement.start < outer.end,
+    }
 }

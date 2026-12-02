@@ -37,10 +37,23 @@ const manifestVersions = JSON.parse(
   ),
 );
 const currentReleaseVersion = manifestVersions["."];
-// Keep the checked-in repository at the recovery target version while giving
-// updater probes a pre-release fixture to transform. The generated release
-// candidate must still be the exact canonical v0.3.0 tag.
-const fixturePreviousVersion = "0.2.0";
+const expectedCurrentReleaseVersion = "0.3.0";
+const targetReleaseVersion = "0.4.0";
+if (currentReleaseVersion !== expectedCurrentReleaseVersion) {
+  throw new Error(
+    `expected the checked-in manifest version to be ${expectedCurrentReleaseVersion}, got ${currentReleaseVersion}`,
+  );
+}
+const mismatchedManifestVersion = Object.entries(manifestVersions).find(
+  ([, version]) => version !== currentReleaseVersion,
+);
+if (mismatchedManifestVersion) {
+  throw new Error(
+    `expected every release manifest entry to start at ${currentReleaseVersion}, got ${mismatchedManifestVersion[0]}=${mismatchedManifestVersion[1]}`,
+  );
+}
+// Use the checked-in v0.3.0 contents as the previous-release fixture.
+const fixturePreviousVersion = currentReleaseVersion;
 const asPreviousReleaseFixture = (contents) =>
   contents.replaceAll(currentReleaseVersion, fixturePreviousVersion);
 
@@ -117,7 +130,7 @@ class ReadOnlyFakeScm {
     yield {
       sha: commitSha,
       message:
-        "feat: exercise the complete runtime release graph\n\nRelease-As: 0.3.0",
+        "feat: exercise the complete runtime release graph\n\nRelease-As: 0.4.0",
       files: [],
       pullRequest: undefined,
     };
@@ -230,9 +243,9 @@ if (candidateReleases.length !== 1) {
   );
 }
 const rootReleaseTag = rootReleases[0].tag.toString();
-if (rootReleaseTag !== `v${currentReleaseVersion}`) {
+if (rootReleaseTag !== `v${targetReleaseVersion}`) {
   throw new Error(
-    `expected the merged/root release to use the unprefixed canonical tag v${currentReleaseVersion}, got ${rootReleaseTag}`,
+    `expected the merged/root release to use the canonical tag v${targetReleaseVersion}, got ${rootReleaseTag}`,
   );
 }
 
@@ -340,6 +353,11 @@ const rewrittenBase = JSON.parse(
   ),
 );
 const releaseVersion = rewrittenBase.version;
+if (releaseVersion !== targetReleaseVersion) {
+  throw new Error(
+    `expected the synchronized npm wrapper version to be ${targetReleaseVersion}, got ${releaseVersion}`,
+  );
+}
 for (const goldenPath of [
   "tests/golden/valid-methods.json",
   "tests/golden/typescript-valid.json",
@@ -627,6 +645,8 @@ console.log(
   JSON.stringify(
     {
       packageVersion: releasePleasePackage.version,
+      manifestVersion: currentReleaseVersion,
+      targetReleaseVersion,
       generatedUpdatePaths: [...generatedPaths].sort(),
       releaseVersion,
       rootReleaseTag,

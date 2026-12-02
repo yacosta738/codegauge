@@ -124,11 +124,71 @@ complexity from instructions, lines, or branches. Configure Kover with `useJacoc
   a missing coverage file omits each callable with `coverage-file-missing`, and a callable with no owned statements
   is omitted with `no-owned-statements`. Coverage files without matching sources remain invalid. `excluded` is zero
   because this profile has no explicit exclusion policy. Omission entries and symbols are sorted by symbol ID.
+- `istanbul-unknown-end-start-ownership-v1` marks the fallback for `statementMap[*].end.column: null`: CodeGauge
+  preserves the unknown endpoint and assigns the statement by its UTF-16 start position to the deepest callable body
+  that contains that point. CodeGauge does not synthesize an end column or offset; ambiguous ownership remains invalid
+  input, and a point outside all callable bodies follows the existing no-owned-statements omission rule. Start columns
+  must remain numeric, and known numeric spans keep full interval containment.
 - TypeScript v2 returns `PARTIAL` with exit `6` when omissions leave zero measured callables, and omits
   `summary.crap` when no CRAP values exist. An empty callable universe remains `INCOMPATIBLE_MEASUREMENTS`.
 - The checked-in authentic Vitest Istanbul sample is documented in `fixtures/typescript/vitest/README.md`.
 - `.tsx` source is supported by the pinned Oxc parser. The source and Istanbul path must still match exactly after
   slash normalization.
+
+### Rust API migration and compatibility
+
+The public Rust types changed, so Rust consumers must update struct initializers and field access that assumed a
+numeric end column or offset. This is a source-API break; it does not change the structural result JSON or CLI contract.
+
+Before, `IstanbulLocation.end` used `IstanbulPosition`, whose column was always numeric:
+
+```rust
+IstanbulLocation {
+    start: IstanbulPosition { line: 12, column: 8 },
+    end: IstanbulPosition { line: 12, column: 21 },
+}
+```
+
+Now it uses `IstanbulEndPosition`; wrap a known column in `Some`, and preserve an unknown column as `None`:
+
+```rust
+IstanbulLocation {
+    start: IstanbulPosition { line: 12, column: 8 },
+    end: IstanbulEndPosition { line: 12, column: Some(21) },
+}
+
+IstanbulLocation {
+    start: IstanbulPosition { line: 12, column: 8 },
+    end: IstanbulEndPosition { line: 12, column: None },
+}
+```
+
+Before, `StatementCoverage.end` was a numeric source offset:
+
+```rust
+StatementCoverage { id: "42".into(), start: 120, end: 136, count: 1 }
+```
+
+Now `Some(end)` retains a known offset, while `None` records an unknown endpoint:
+
+```rust
+StatementCoverage { id: "42".into(), start: 120, end: Some(136), count: 1 }
+StatementCoverage { id: "42".into(), start: 120, end: None, count: 1 }
+```
+
+For `Some(end)`, ownership uses full-span containment. For `None`, the endpoint stays unknown: ownership uses the
+known start point and assigns the statement to the deepest callable body that contains it. Never synthesize an end
+column or offset. Ambiguous ownership must not produce a complete metric. The semantics label
+`istanbul-unknown-end-start-ownership-v1` identifies this rule.
+
+| Compatibility boundary | Contract |
+|---|---|
+| Rust source API | Breaking change to public types; update callers and rebuild. |
+| JSON and CLI structure | `codegauge-result/v2` and the `typescript-oxc-istanbul-v2` profile ID remain unchanged. The new ownership label records changed semantics in provenance. |
+| Agent Harness comparison | The comparator requires matching `tool.version` and `provenance.semantics`; old and new results with different values return `INSUFFICIENT_EVIDENCE`, not an equivalent comparison. |
+
+Pilot results and Agent Harness comparisons remain informational only; they do not establish or change a quality,
+review, or release gate.
 
 ## Provenance and determinism
 

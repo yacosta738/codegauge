@@ -16,8 +16,8 @@ pub use correlation::{
     CallableObservation, CorrelationError, SourceDocument, correlate_file, correlate_files,
 };
 pub use istanbul::{
-    IstanbulError, IstanbulFileCoverage, IstanbulLocation, IstanbulPosition, IstanbulStatement,
-    parse_coverage,
+    IstanbulEndPosition, IstanbulError, IstanbulFileCoverage, IstanbulLocation, IstanbulPosition,
+    IstanbulStatement, parse_coverage,
 };
 pub use ownership::{OwnedStatement, OwnershipError, StatementCoverage, assign_statements};
 pub use parser::{ParseError, ParsedSource, parse_source};
