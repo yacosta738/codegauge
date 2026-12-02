@@ -227,7 +227,7 @@ jobs:
 
   publish-npm:
     needs: publish-release
-    if: inputs.dry_run == false
+    if: always() && inputs.dry_run == false && needs.publish-release.result == 'success'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
@@ -285,7 +285,7 @@ jobs:
 
   publish-oci:
     needs: publish-npm
-    if: inputs.dry_run == false
+    if: always() && inputs.dry_run == false && needs.publish-npm.result == 'success'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
