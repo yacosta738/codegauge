@@ -24,6 +24,7 @@ use std::{
 const PROVIDER: &str = "typescript-oxc-istanbul";
 const COMPLEXITY_SEMANTICS: &str = "typescript-oxc-mccabe-v1";
 const COVERAGE_SEMANTICS: &str = "istanbul-statement";
+const UNKNOWN_END_OWNERSHIP_SEMANTICS: &str = "istanbul-unknown-end-start-ownership-v1";
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct TypescriptProvider;
@@ -50,7 +51,11 @@ impl MetricProvider for TypescriptProvider {
         ProfileDescriptor {
             profile: ProfileId::TypescriptOxcIstanbulV2,
             provider: PROVIDER.into(),
-            semantics: vec![COMPLEXITY_SEMANTICS.into(), COVERAGE_SEMANTICS.into()],
+            semantics: vec![
+                COMPLEXITY_SEMANTICS.into(),
+                COVERAGE_SEMANTICS.into(),
+                UNKNOWN_END_OWNERSHIP_SEMANTICS.into(),
+            ],
             required_inputs: vec![
                 InputRequirement {
                     role: InputRole::Coverage,

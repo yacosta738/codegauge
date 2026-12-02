@@ -1,0 +1,105 @@
+# RPI-011 — Soporte conservador para end.column desconocido
+
+## Ruta
+
+Delegated direct. El usuario autorizó una corrección enfocada en el proveedor TypeScript de CodeGauge después de que el binario verificado rechazara los informes reales del piloto.
+
+## Objetivo
+
+Permitir que `typescript-oxc-istanbul-v2` consuma cobertura Istanbul de Vitest `4.0.18` cuando `statementMap[*].end.column` es `null`, sin inventar una columna ni cambiar silenciosamente la atribución de cobertura a funciones.
+
+## Autorización y límites
+
+- Cambios autorizados en el proveedor TypeScript de `codegauge`, sus pruebas y documentación semántica requerida.
+- La reproducción usa `yacosta738/ascii-progress-bar` PR #49, base `9cc3ae37f376ab8e6e83f167c652cd619a48643b` y head `e28d333cfa58bf3a939f19a46a8ee3dba5f818cd`.
+- No modificar ni publicar el repositorio piloto; no crear tags, releases ni PRs; no disparar workflows remotos.
+- El binario `0.3.0` verificado es anterior al cambio y no puede aceptar estos informes; el usuario autorizó validar el piloto con un binario local Linux `arm64`. Esto no verifica el artefacto publicado x86-64.
+- No asignar una semántica de “fin de línea” a `null` sin una regla demostrable. Si el span no se puede asociar con seguridad, devolver evidencia incompleta.
+- No cambiar Agent Harness, el perfil público ni la política de revisión sin documentar el impacto y confirmar que sigue dentro de este alcance.
+
+## Tarea vertical
+
+- [x] **RPI-011.1 — Acordar y verificar la semántica del extremo desconocido.** El usuario aprobó la asignación por inicio con la etiqueta semántica explícita; se preserva el inicio numérico y no se inventa una columna final.
+- [x] **RPI-011.2 — Implementar con TDD la mínima regla segura.** El parser conserva el extremo como `Option`, la correlación no sintetiza offsets y el ownership separa contención de spans numéricos de pertenencia por punto inicial; el inicio nulo sigue inválido.
+- [x] **RPI-011.3 — Validar el contrato y el piloto.** Las suites, formato, lint y README pasaron. El binario local arm64 produjo una comparación completa de la PR #49; el artefacto x86-64 hospedado no quedó revalidado.
+
+## Criterios de aceptación
+
+- Una columna inicial `null` continúa siendo inválida; la nueva regla solo puede aplicar a un extremo final desconocido.
+- La implementación no sintetiza una columna/offset exacto a partir del final de la línea.
+- No se atribuye una sentencia a una función solo porque el span inventado parezca contenido; el caso debe usar coordenadas conocidas o devolver evidencia incompleta.
+- La propiedad de sentencias anidadas sigue determinista y asigna una sentencia a una sola función cuando la evidencia permite identificarla.
+- Las entradas numéricas existentes conservan su resultado; el perfil `typescript-oxc-istanbul-v2` conserva su ID y declara explícitamente `istanbul-unknown-end-start-ownership-v1`.
+- Se prueban columnas `null` en spans de una línea y varias líneas, UTF-16, anidamiento, inicio inválido, fin fuera de fuente y cobertura cero.
+- El piloto real ejecuta el mismo `CODEGAUGE_BIN`, perfil, proveedor, setup, test command y fuentes en ambos SHAs; produce resultados CodeGauge estructurados o documenta por qué sigue habiendo evidencia insuficiente.
+- No se modifica ni publica el repositorio objetivo ni se introduce un gate en Agent Harness.
+- Los cambios a `IstanbulLocation.end` y `StatementCoverage` son cambios de API fuente pública del crate; no se publicará la versión `0.3.0` con el cambio sin una decisión explícita de versión/migración.
+
+## Evidencia inicial
+
+- En el primer intento, el binario publicado `0.3.0` devolvió `INVALID_INPUT` para ambos SHA porque aún no aceptaba `end.column: null`.
+- Hashes de coverage normalizada usados por el piloto: base `aa3dcfc50a2b2213025b56621dc3a9d35f385b0846901ae41f5544a5ca5e7e0a`; head `82b66648ea20f1b993aa34a7d487417464b0c7d2b3afeb5acf9247fb627d8a64`.
+- El informe base de Vitest contiene 44 `end.column: null` en `ascii-progress-bar.ts` y `ascii-progress-renderer.ts`; hay spans de una línea, multilínea y anidados, todos con posiciones de inicio numéricas.
+- En el código actual, la etiqueta `istanbul-statement` no distingue la nueva regla de atribución que requiere el soporte de fin desconocido.
+- Antes de RPI-011, `crates/codegauge-provider-typescript/src/istanbul.rs::parse_position` exigía que `column` fuera `u32`; `correlation.rs::location_to_offset` convierte columnas UTF-16 a offsets UTF-8 y `ownership.rs::assign_statements` requería contención completa del span.
+- El artefacto `0.3.0` del run `46626939060` está verificado, pero no contiene la corrección.
+
+## Evidencia TDD y verificación
+
+- **RED:** Desde `target/istanbul-null-end-column-red`, se ejecutó `CARGO_TARGET_DIR=/Users/acosta/Dev/agent-swarm/codegauge/target/istanbul-null-end-column-red/target/istanbul-null-end-column-green.hnRD8i cargo test --locked -p codegauge-provider-typescript parses_istanbul_statement_with_unknown_end_column`; terminó con código `101`:
+
+  ```text
+  running 1 test
+  test parses_istanbul_statement_with_unknown_end_column ... FAILED
+  unexpected parser result: Err(InvalidPosition { id: "0", field: "end.column" })
+  test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 23 filtered out
+  ```
+
+- **GREEN:** Desde la raíz actual, se ejecutó `CARGO_TARGET_DIR=/Users/acosta/Dev/agent-swarm/codegauge/target/istanbul-null-end-column-green.Od3pTp cargo test --locked -p codegauge-provider-typescript parses_istanbul_statement_with_unknown_end_column`; terminó con código `0`:
+
+  ```text
+  running 1 test
+  test parses_istanbul_statement_with_unknown_end_column ... ok
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 23 filtered out
+  ```
+- **REFACTOR:** `ownership.rs` usa `contains` con el span completo para finales numéricos y `body_span.start <= start < body_span.end` para finales desconocidos. Las pruebas focalizadas de parsing, ownership más profundo y ownership numérico pasaron después de esta refactorización.
+- **Suites:** `cargo test --locked -p codegauge-provider-typescript` pasó con 25 tests; `cargo test --locked -p codegauge-application` pasó con 10; `cargo test --locked -p codegauge-cli` pasó con 11.
+- **Calidad/documentación:** `cargo fmt --all -- --check` terminó con código 0; `cargo clippy --locked -p codegauge-provider-typescript -p codegauge-cli --all-targets -- -D warnings` terminó con código 0; `python3 tests/readme_checks.py` imprimió `README CHECKS: PASS`; `git diff --check` terminó con código 0. Cargo mantiene la advertencia no bloqueante existente `unused field version in workspace.package` en `Cargo.toml:14`.
+- **Contrato:** `tests/golden/typescript-valid.json` conserva `schema: codegauge-result/v2` y `profile: typescript-oxc-istanbul-v2`; `provenance.semantics` contiene `typescript-oxc-mccabe-v1`, `istanbul-statement` e `istanbul-unknown-end-start-ownership-v1`. No se cambiaron códigos de error ni comportamiento de spans numéricos.
+- **Build x86-64:** Se construyó `target/istanbul-null-end-column-linux-amd64.75D0sA/x86_64-unknown-linux-gnu/release/codegauge`; SHA-256 `26ae127027b8522e76f5a62acb2fdbc60cbd546a54167ca65f01a6e2914bff14`. El proceso no devolvió el control bajo emulación x86, así que este binario no tiene validación runtime.
+- **Build arm64:** Se construyó `target/istanbul-null-end-column-linux-arm64-local/release/codegauge` en Docker Linux arm64 con Rust/Cargo `1.100.1`. `file` lo identifica como ELF ARM aarch64; SHA-256 `4fadf09cffd79947dacb2078b5e011886f792db0e4a49ff407390c43676549de`. `codegauge version` imprimió `codegauge 0.3.0` y salió con código `0` dentro de `node:22.13.1-bookworm` arm64.
+- **Suite actualizada:** Después de añadir la aserción exacta del offset UTF-8 tras un carácter astral, `cargo test --locked -p codegauge-provider-typescript` pasó con 25 tests; `cargo fmt --all -- --check` y `git diff --check` también pasaron.
+- **4R:** No encontró defectos de atribución ni incompatibilidad JSON. Señaló que los cambios a `IstanbulLocation.end` y `StatementCoverage` rompen el API fuente público de Rust; no hay release en este alcance y cualquier publicación futura debe resolver versión/migración.
+- **Piloto local:** El CLI devolvió `codegauge-pr-result/v1` / `REGRESSION` para base `9cc3ae37f376ab8e6e83f167c652cd619a48643b` y head `e28d333cfa58bf3a939f19a46a8ee3dba5f818cd`, usando el mismo binario y configuración `8401658b7e8b9b5cc41524f8f7095949119ec1bdc1488a057b6057f7249a41c7`.
+- Base `COMPLETE` (11/11, 0 omitidos, 0 excluidos); candidato `COMPLETE` (15/15, 0 omitidos, 0 excluidos). Se emparejaron 11 símbolos y cuatro nuevos del candidato quedaron sin pareja con razón `candidate_symbol_unmatched`.
+- CRAP aumentó en tres funciones emparejadas: `attributeChangedCallback` 5→8; `ascii-progress-bar.ts::render` 2→4; `ascii-progress-renderer.ts::render` 4.128→6.166666666667. CRAP media/máximo: base 2.738909090909/5; candidato 3.277777777778.
+- Hashes de coverage normalizada: base `aa3dcfc50a2b2213025b56621dc3a9d35f385b0846901ae41f5544a5ca5e7e0a`; candidato `82b66648ea20f1b993aa34a7d487417464b0c7d2b3afeb5acf9247fb627d8a64`. Ambos resultados conservan `istanbul-unknown-end-start-ownership-v1` y los hashes de sus cinco sources.
+- Runtime: cobertura en macOS arm64 con Node `22.13.1` y pnpm `10.0.0`; CodeGauge en Docker Linux arm64. El binario local `target/istanbul-null-end-column-linux-arm64-local/release/codegauge` es ELF aarch64, reportó `0.3.0` y tiene SHA-256 `4fadf09cffd79947dacb2078b5e011886f792db0e4a49ff407390c43676549de`. El control Linux x86-64 (`/bin/true`) excedió 120 segundos; no se revalidó el artefacto hospedado x86-64.
+- El clon objetivo sigue limpio en `3c5f57df634ab37c4ee2175d127c67855eca1337`; se preservó el worktree preexistente `pilot-analysis/manual-base`. No se publicó ni disparó workflow.
+- **Límites:** No se verificó un artefacto hospedado nuevo ni se inició workflow remoto. El artefacto hospedado `0.3.0` es anterior al cambio. Los cambios de tipos públicos requieren decisión de migración/versión antes de publicar.
+- **Engram:** No se pudo actualizar el espejo de la tarea porque esta sesión no expone una integración Engram. Este archivo local es el registro actual de RPI-011.
+
+## Estado
+
+Ready
+
+## Próximo paso
+
+RPI-011 queda listo con validación Linux arm64. Antes de publicar, decidir la migración/versionado del API fuente público de Rust y ejecutar la verificación de empaquetado x86-64 en un runtime compatible.
+
+## Decisión adicional: versión y límites de publicación
+
+Esta sección registra la decisión del Step 1 sin reescribir la evidencia histórica ni cambiar el estado `Ready` de RPI-011.
+
+- **Versión:** planificar `0.4.0` como siguiente versión pre-1.0 por la ruptura del API fuente Rust; no usar `0.3.1` ni republicar `0.3.0`.
+- **Coordinación:** conservar el grupo `codegauge runtime graph`. Release Please debe actualizar el grafo coordinado; no editar versiones manualmente fuera de ese flujo.
+- **Bloqueo de publicación:** esta tarea no publica, crea tags ni inicia workflows. La verificación runtime del artefacto Linux x86-64 sigue pendiente; la validación runtime previa fue en Linux arm64 y no la sustituye.
+- **Piloto y Agent Harness:** los resultados del piloto y la comparación de Agent Harness siguen siendo informativos, no gates. Esta decisión no cambia la política de revisión ni introduce un gate.
+
+## Autorización adicional: validación Linux x86-64
+
+El 2026-12-02, el usuario autorizó una sola rama final basada en `origin/main` actualizado y una única PR para ejecutar la CI existente en Linux x86-64. Esta autorización reemplaza los límites anteriores de no crear PR ni iniciar CI remota únicamente para esta validación.
+
+- La rama final es `fix/istanbul-null-end-column`, creada desde `743b9bb68ef1035465d9a280e238257ccd503c02`.
+- La CI debe comprobar explícitamente `x86_64` en el mismo job que ejecuta las pruebas y compila CodeGauge.
+- No se autorizan releases, publicaciones, tags ni workflows de release; se preservan los archivos locales sin seguimiento que no forman parte del cambio.
