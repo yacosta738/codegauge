@@ -21,7 +21,7 @@ Stabilize CodeGauge, verify its correctness and distribution, and prepare a dete
 - [x] **RPI-002 — Migrate SDD artifact storage.** Move legacy `openspec/` artifacts to `.agents/sdd/`, preserve historical files, and correct the SDD context. Completed in PR #101; issue #102 was closed because the migration had already merged.
 - [x] **RPI-003 — Upgrade OXC in lockstep.** Upgrade all six crates to `0.158.0` on Rust `1.97.1`, preserve TypeScript contracts, and verify behavior. PR #101 merged this migration.
 - [x] **RPI-004 — Restore OXC property-key identity.** Preserve the `0.147.0` baseline for lone-surrogate and U+FFFD keys. PR #103 merged as `3373667`; issue #95 is closed.
-- [ ] **RPI-005 — Resolve quick-xml PR #76.** PR #76 was closed after the replacement implementation and QA Stack #109 (draft PRs #105–#108) passed hosted checks. The stack remains unmerged and must be completed bottom-up after authorization.
+- [ ] **RPI-005 — Resolve quick-xml PR #76.** PR #76 was superseded by Stack #109 (PRs #105–#108). All four are ready for review and checks pass, but GitHub blocks merge until human approvals are submitted.
 - [ ] **RPI-006 — Complete remaining dependency governance.** Review the live dashboard and Renovate grouping; Maven grouping is in draft PR #110, and OXC 0.160/MSRV work is tracked separately in RPI-009.
 - [ ] **RPI-007 — Verify release readiness without publication.** Reconcile tags/releases/registries and rehearse recovery without mutations. The historical `v0.3.0` binary and its own provenance verifier pass locally for `aarch64-apple-darwin`. A canonical tag push triggers Cargo/npm/OCI publication; issue #117 requires explicit authorization for all downstream effects before live action.
 - PR #128 fixes release audit artifact retention and adds a CI regression guard; hosted checks passed. Issue #117 records the no-write rehearsal, the tag-triggered publication workflow, and the maintainer decision required.
@@ -44,8 +44,9 @@ Stabilize CodeGauge, verify its correctness and distribution, and prepare a dete
 - PR #101 merged the OpenSpec migration and the OXC `0.158.0` dependency upgrade. The migration preserved 23 historical files byte-for-byte; the SDD config now reflects the seven-crate workspace and current tests.
 - PR #103 restored baseline property-key identity for OXC `0.158.0` and merged; issue #95 is closed.
 - Issue #102, created for the SDD migration after PR #101 had already merged it, was closed to avoid duplicate work.
-- PR #76 was closed after the quick-xml `0.42.0` implementation was delivered as Stack #109 (draft PRs #105–#108); all hosted checks passed, but the stack remains unmerged.
+- PR #76 was closed after the quick-xml `0.42.0` implementation was delivered as Stack #109 (PRs #105–#108). All hosted checks passed; all four PRs are ready for review, but review is required before merge.
 - PR #99 merged Renovate dashboard configuration. Draft PR #110 groups Maven plugins and preserves the existing JUnit fixture group; strict validation, effective dry-run, and hosted checks passed.
+- Dependency PRs #123–#127 remain open with required checks passing. They cover JaCoCo Maven plugin `0.8.16`, grouped Cargo patches, Node 24 lockfile repair, and individual Maven plugin updates; no merge was performed. PR #110 has not merged, so current open Renovate PRs still reflect the prior grouping policy.
 - OXC/MSRV Stack #114 has four draft PRs (#112, #113, #115, #116), all hosted checks pass and no layer was merged.
 - No public GitHub tags/releases or six Cargo/seven npm packages were found; GHCR remains unverified due anonymous access denial.
 - Current `main` uses OXC `0.158.0` and Rust `1.97.1`; OXC `0.160.0` requires Rust `1.98.0`, and the safe MSRV proposal is `1.98.1` with build toolchain `1.100.0`.
@@ -55,8 +56,8 @@ Stabilize CodeGauge, verify its correctness and distribution, and prepare a dete
 
 ## Status
 
-Working
+Needs your decision
 
 ## Next Action
 
-Review current dependency PRs #123–#127 and Maven policy PR #110; keep all stacks unmerged until you authorize integration. Issue #117 still needs a maintainer decision because the historical binary fails its profile provenance gate and its tag triggers package publication.
+Provide the required human reviews for Stack #109 PRs #105–#108 so the already-authorized bottom-up merge can proceed. Other stacks remain draft and unmerged; historical v0.3.0 recovery is deferred.
