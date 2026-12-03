@@ -6,11 +6,11 @@
   "crates/codegauge-provider-jacoco": "0.4.1",
   "crates/codegauge-provider-typescript": "0.4.1",
   "crates/codegauge-cli": "0.4.1",
-  "npm/codegauge": "0.4.0",
-  "npm/packages/codegauge-linux-x64-gnu": "0.4.0",
-  "npm/packages/codegauge-linux-arm64-gnu": "0.4.0",
-  "npm/packages/codegauge-darwin-x64": "0.4.0",
-  "npm/packages/codegauge-darwin-arm64": "0.4.0",
-  "npm/packages/codegauge-win32-x64-msvc": "0.4.0",
-  "npm/packages/codegauge-win32-arm64-msvc": "0.4.0"
+  "npm/codegauge": "0.4.1",
+  "npm/packages/codegauge-linux-x64-gnu": "0.4.1",
+  "npm/packages/codegauge-linux-arm64-gnu": "0.4.1",
+  "npm/packages/codegauge-darwin-x64": "0.4.1",
+  "npm/packages/codegauge-darwin-arm64": "0.4.1",
+  "npm/packages/codegauge-win32-x64-msvc": "0.4.1",
+  "npm/packages/codegauge-win32-arm64-msvc": "0.4.1"
 }

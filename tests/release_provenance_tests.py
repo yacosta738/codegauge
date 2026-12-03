@@ -12,7 +12,7 @@ import tempfile
 import pytest
 from dataclasses import dataclass
 from pathlib import Path
-from shutil import rmtree
+from shutil import copy2, rmtree
 from typing import Any
 
 
@@ -25,6 +25,8 @@ PUBLISH = ROOT / ".github" / "workflows" / "release-publish.yml"
 
 from scripts.verify_release_provenance import (  # noqa: E402
     ProvenanceError,
+    NPM_PACKAGES,
+    RUNTIME_CRATES,
     read_workspace_version,
     validate_archive_manifest,
     validate_linked_components,
@@ -1189,6 +1191,136 @@ def main() -> int:
 
     print("RELEASE PROVENANCE TESTS: PASS")
     return 0
+
+
+def _copy_version_metadata(root: Path) -> None:
+    paths = [
+        Path("Cargo.toml"),
+        Path("Cargo.lock"),
+        Path(".release-please-manifest.json"),
+        Path("npm/codegauge/package.json"),
+        Path("npm/codegauge/package-lock.json"),
+        *(
+            Path("crates") / crate / "Cargo.toml"
+            for crate in RUNTIME_CRATES
+        ),
+        *(
+            Path("npm/packages")
+            / package.removeprefix("@yacosta738/")
+            / "package.json"
+            for package in NPM_PACKAGES
+        ),
+    ]
+    for relative_path in paths:
+        destination = root / relative_path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        copy2(ROOT / relative_path, destination)
+
+
+def _write_json(path: Path, value: dict[str, Any]) -> None:
+    path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+
+
+def _make_version_metadata_consistent(root: Path) -> str:
+    version = read_workspace_version(root)
+    manifest_path = root / ".release-please-manifest.json"
+    release_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    _write_json(manifest_path, {path: version for path in release_manifest})
+
+    base_path = root / "npm/codegauge/package.json"
+    base = json.loads(base_path.read_text(encoding="utf-8"))
+    base["version"] = version
+    base["optionalDependencies"] = {package: version for package in NPM_PACKAGES}
+    _write_json(base_path, base)
+
+    for package in NPM_PACKAGES:
+        package_path = (
+            root
+            / "npm/packages"
+            / package.removeprefix("@yacosta738/")
+            / "package.json"
+        )
+        package_manifest = json.loads(package_path.read_text(encoding="utf-8"))
+        package_manifest["version"] = version
+        _write_json(package_path, package_manifest)
+
+    lock_path = root / "npm/codegauge/package-lock.json"
+    lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    lock["version"] = version
+    lock["packages"][""]["version"] = version
+    lock["packages"][""]["optionalDependencies"] = base["optionalDependencies"]
+    for package in NPM_PACKAGES:
+        lock["packages"][f"node_modules/{package}"]["version"] = version
+    _write_json(lock_path, lock)
+    return version
+
+
+def test_validate_package_versions_rejects_release_manifest_drift(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    _copy_version_metadata(root)
+    version = _make_version_metadata_consistent(root)
+
+    manifest_path = root / ".release-please-manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["npm/codegauge"] = "0.4.0"
+    _write_json(manifest_path, manifest)
+
+    with pytest.raises(ProvenanceError, match="Release Please manifest"):
+        validate_package_versions(version, root)
+
+
+def test_validate_package_versions_rejects_npm_lockfile_platform_drift(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "repo"
+    _copy_version_metadata(root)
+    version = _make_version_metadata_consistent(root)
+
+    lock_path = root / "npm/codegauge/package-lock.json"
+    lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    lock["packages"]["node_modules/@yacosta738/codegauge-linux-x64-gnu"][
+        "version"
+    ] = "0.4.0"
+    _write_json(lock_path, lock)
+
+    with pytest.raises(ProvenanceError, match="npm package-lock platform version drift"):
+        validate_package_versions(version, root)
+
+
+def test_validate_package_versions_rejects_npm_lockfile_root_drift(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "repo"
+    _copy_version_metadata(root)
+    version = _make_version_metadata_consistent(root)
+
+    lock_path = root / "npm/codegauge/package-lock.json"
+    lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    lock["version"] = "0.4.0"
+    _write_json(lock_path, lock)
+
+    with pytest.raises(
+        ProvenanceError, match="npm package-lock root version/name"
+    ):
+        validate_package_versions(version, root)
+
+
+def test_validate_package_versions_rejects_npm_lockfile_optional_pin_drift(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "repo"
+    _copy_version_metadata(root)
+    version = _make_version_metadata_consistent(root)
+
+    lock_path = root / "npm/codegauge/package-lock.json"
+    lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    lock["packages"][""]["optionalDependencies"][NPM_PACKAGES[0]] = "0.4.0"
+    _write_json(lock_path, lock)
+
+    with pytest.raises(
+        ProvenanceError, match="npm package-lock optional dependency pins"
+    ):
+        validate_package_versions(version, root)
 
 
 if __name__ == "__main__":
