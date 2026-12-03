@@ -1,6 +1,6 @@
 # CodeGauge
 
-CodeGauge `0.4.0` <!-- x-release-please-version --> is a standalone Rust CLI for deterministic JaCoCo and
+CodeGauge `0.4.1` <!-- x-release-please-version --> is a standalone Rust CLI for deterministic JaCoCo and
 TypeScript Oxc/Istanbul evidence with the `crap-original-v1` metric. It measures evidence, not policy: a score is never
 a quality verdict.
 
@@ -32,7 +32,7 @@ cargo check --workspace --locked
 The repository checks also include `python3 tests/bootstrap_checks.py` and
 `python3 tests/readme_checks.py`.
 
-## CLI `0.4.0` <!-- x-release-please-version -->
+## CLI `0.4.1` <!-- x-release-please-version -->
 
 The public interface is JSON-only for analysis and requires the exact profile, input, and format:
 
@@ -49,7 +49,7 @@ codegauge version
 If printing help fails, the command exits `1` and may produce no JSON on stdout.
 
 `profiles` prints exactly `jvm-jacoco-v1` followed by `typescript-oxc-istanbul-v2`. `version` prints exactly
-`codegauge 0.4.0` <!-- x-release-please-version -->.
+`codegauge 0.4.1` <!-- x-release-please-version -->.
 `analyze` writes exactly one result or structured error JSON document to stdout; human diagnostics go
 to stderr. The only accepted format is `json`. Repeat `--input ROLE=PATH` for source files; roles and cardinality are
 declared by each profile, so missing, duplicate, unknown, or uncorrelatable inputs fail rather than being guessed.
@@ -300,7 +300,7 @@ recovering when necessary.
 
 ## Release checklist
 
-- [ ] Release from an immutable Git revision; retain the exact `codegauge 0.4.0` <!-- x-release-please-version --> version and profile/schema IDs.
+- [ ] Release from an immutable Git revision; retain the exact `codegauge 0.4.1` <!-- x-release-please-version --> version and profile/schema IDs.
 - [ ] Keep `rust-toolchain.toml` pinned to Rust/Cargo `1.100.0`, the workspace MSRV at Rust `1.98.1`,
   and `Cargo.lock` committed.
 - [ ] Announce the new minimum supported Rust version (`1.98.1`) in the first public release notes before publication.
