@@ -344,6 +344,11 @@ def run_checks() -> list[str]:
         if marker in rehearsal:
             errors.append(f"Linux build rehearsal must not invoke release or publication behavior: {marker}")
 
+    if "python3 scripts/verify_release_provenance.py package-versions" not in ci:
+        errors.append("pull request CI is missing release package version coherence validation")
+    if "npm ci --ignore-scripts --no-audit --no-fund --omit=optional" not in ci:
+        errors.append("npm wrapper CI must omit unreleased optional platform packages")
+
     if "  release-artifact:\n" not in ci:
         errors.append("pull request CI is missing the Linux release-artifact validation job")
     else:

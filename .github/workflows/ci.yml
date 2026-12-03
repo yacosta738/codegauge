@@ -44,6 +44,8 @@ jobs:
         run: python3 tests/bootstrap_checks.py
       - name: Python README checks
         run: python3 tests/readme_checks.py
+      - name: Release package version coherence
+        run: python3 scripts/verify_release_provenance.py package-versions
       - name: Release recovery workflow contracts
         run: python3 tests/release_carrier_static_tests.py
 
@@ -160,7 +162,7 @@ jobs:
           EXPECTED_ARCH: ${{ matrix.arch }}
         run: test "$(uname -m)" = "$EXPECTED_ARCH"
       - name: Install npm dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund --omit=optional
       - name: Test npm wrapper
         run: npm test
       - name: Dry-run npm package

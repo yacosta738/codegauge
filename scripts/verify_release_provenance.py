@@ -712,10 +712,22 @@ def read_workspace_version(root: Path = ROOT) -> str:
 
 
 def validate_package_versions(version: str, root: Path = ROOT) -> None:
-    """Assert the Cargo and all twelve npm package manifests share one version."""
+    """Assert release manifests and packages share one version."""
 
     if read_workspace_version(root) != version:
         raise ProvenanceError("Cargo workspace version does not match the release tag")
+
+    release_manifest = load_json(root / ".release-please-manifest.json")
+    expected_manifest_paths = {"."} | {
+        f"crates/{crate}" for crate in RUNTIME_CRATES
+    } | {"npm/codegauge"} | {
+        f"npm/packages/{package.removeprefix('@yacosta738/')}"
+        for package in NPM_PACKAGES
+    }
+    if set(release_manifest) != expected_manifest_paths:
+        raise ProvenanceError("Release Please manifest does not match the approved runtime graph")
+    if any(manifest_version != version for manifest_version in release_manifest.values()):
+        raise ProvenanceError("Release Please manifest version drift")
 
     lock_path = root / "Cargo.lock"
     if not lock_path.is_file():
@@ -744,11 +756,28 @@ def validate_package_versions(version: str, root: Path = ROOT) -> None:
     if any(value != version for value in optional.values()):
         raise ProvenanceError("npm optional dependency pins do not match the release tag")
 
+    npm_lock = load_json(root / "npm" / "codegauge" / "package-lock.json")
+    locked_packages = npm_lock.get("packages")
+    locked_root = locked_packages.get("") if isinstance(locked_packages, dict) else None
+    if (
+        npm_lock.get("name") != base["name"]
+        or npm_lock.get("version") != version
+        or not isinstance(locked_root, dict)
+        or locked_root.get("name") != base["name"]
+        or locked_root.get("version") != version
+    ):
+        raise ProvenanceError("npm package-lock root version/name does not match the release version")
+    if locked_root.get("optionalDependencies") != optional:
+        raise ProvenanceError("npm package-lock optional dependency pins do not match the release version")
+
     for package_name in NPM_PACKAGES:
         package_path = root / "npm" / "packages" / package_name.removeprefix("@yacosta738/") / "package.json"
         package = load_json(package_path)
         if package.get("name") != package_name or package.get("version") != version:
             raise ProvenanceError(f"npm platform package version drift: {package_name}")
+        locked_package = locked_packages.get(f"node_modules/{package_name}")
+        if not isinstance(locked_package, dict) or locked_package.get("version") != version:
+            raise ProvenanceError(f"npm package-lock platform version drift: {package_name}")
 
 
 def validate_linked_components(root: Path = ROOT) -> None:
@@ -2146,6 +2175,8 @@ def parser() -> argparse.ArgumentParser:
     archives.add_argument("--source-revision", required=True)
     archives.add_argument("--release-out", type=Path, required=True)
     archives.add_argument("--target", choices=sorted(TARGET_EXTENSIONS))
+    package_versions = subcommands.add_parser("package-versions")
+    package_versions.add_argument("--root", type=Path, default=ROOT)
     carrier_selection = subcommands.add_parser("carrier-pr-selection")
     carrier_selection.add_argument("--event-sha", required=True)
     carrier_selection.add_argument("--pull-requests", type=Path, required=True)
@@ -2202,7 +2233,11 @@ def _changed_files(value: Any) -> list[Any]:
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
-        if args.command == "release-source-diff":
+        if args.command == "package-versions":
+            version = read_workspace_version(args.root)
+            validate_package_versions(version, args.root)
+            print(f"RELEASE PACKAGE VERSIONS: PASS ({version})")
+        elif args.command == "release-source-diff":
             validate_release_source_diff(_load_git_paths(args.paths_file))
             print("RELEASE SOURCE DIFF: PASS")
         elif args.command == "inputs":
