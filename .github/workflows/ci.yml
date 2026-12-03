@@ -162,7 +162,7 @@ jobs:
           EXPECTED_ARCH: ${{ matrix.arch }}
         run: test "$(uname -m)" = "$EXPECTED_ARCH"
       - name: Install npm dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund --omit=optional
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Test npm wrapper
         run: npm test
       - name: Dry-run npm package
