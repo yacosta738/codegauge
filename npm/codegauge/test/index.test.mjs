@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const targetPackage = {
@@ -46,14 +47,21 @@ test("base package does not publish its internal preflight helper", async () => 
   assert.deepEqual(packageJson.files, ["dist/index.js"]);
 });
 
-test("wrapper reports a missing optional dependency without running another binary", () => {
+test("wrapper reports a missing optional dependency without running another binary", async () => {
   if (!targetPackage) return;
-  const result = spawnSync(process.execPath, [wrapper, "version"], {
-    encoding: "utf8",
-    env: { ...process.env, CODEGAUGE_LIBC: "glibc" },
-  });
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /Missing optional dependency/);
+  const isolatedRoot = await mkdtemp(join(tmpdir(), "codegauge-wrapper-missing-"));
+  const isolatedWrapper = join(isolatedRoot, "index.js");
+  try {
+    await copyFile(wrapper, isolatedWrapper);
+    const result = spawnSync(process.execPath, [isolatedWrapper, "version"], {
+      encoding: "utf8",
+      env: { ...process.env, CODEGAUGE_LIBC: "glibc" },
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Missing optional dependency/);
+  } finally {
+    await rm(isolatedRoot, { recursive: true, force: true });
+  }
 });
 
 test("wrapper preserves arguments, inherited streams, and child exit status", async () => {
