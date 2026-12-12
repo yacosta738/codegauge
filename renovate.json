@@ -48,6 +48,11 @@
       "* 0-3 * * 1"
     ]
   },
+  "npm": {
+    "lockFileMaintenance": {
+      "enabled": false
+    }
+  },
   "packageRules": [
     {
       "description": "Label breaking updates, including pre-1.0 Cargo minor updates",
