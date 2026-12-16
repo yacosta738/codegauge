@@ -29,3 +29,7 @@ tmp/
 *.swp
 .idea/
 .vscode/
+
+# Local mutation testing evidence
+/mutants.out/
+/mutants.out.old/
