@@ -14,7 +14,7 @@ COPY crates ./crates
 RUN cargo build --release --locked --package codegauge-cli --bin codegauge \
     && test -x target/release/codegauge
 
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 ARG CODEGAUGE_VERSION=unknown
 ARG CODEGAUGE_REVISION=unknown
