@@ -32,7 +32,7 @@ jobs:
       - name: Install locked Rust toolchain
         run: rustup toolchain install 1.100.1 --profile minimal
       - name: Install cargo-mutants
-        uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: cargo-mutants@27.1.0
       - name: Measure scoped mutations
