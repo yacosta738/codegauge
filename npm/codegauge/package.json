@@ -20,7 +20,7 @@
   },
   "scripts": {
     "build": "tsc --outDir dist --rootDir src",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check --no-script",
     "test": "npm run build && node --test test/*.test.mjs",
     "pack:dry-run": "npm pack --dry-run"
   },
