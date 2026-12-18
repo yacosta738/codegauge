@@ -32,6 +32,11 @@ cargo check --workspace --locked
 The repository checks also include `python3 tests/bootstrap_checks.py` and
 `python3 tests/readme_checks.py`.
 
+For the npm wrapper's local no-emit type check, put Bun 1.4.4 on your PATH and
+run `npm run typecheck --prefix npm/codegauge` after installing the wrapper's
+dependencies. npm still manages dependencies, and TypeScript still emits the
+published JavaScript during `npm run build`.
+
 ## CLI `0.4.1` <!-- x-release-please-version -->
 
 The public interface is JSON-only for analysis and requires the exact profile, input, and format:
